@@ -84,6 +84,8 @@ export default async function RootLayout({
     <html lang="en" suppressHydrationWarning>
       <head>
         <meta name='impact-site-verification' content='775c0013-984f-4645-82d1-36d3f5e90b39' />
+        <script dangerouslySetInnerHTML={{ __html: 'window.a7s=window.a7s||function(){(window.a7s.q=window.a7s.q||[]).push(arguments)};' }} />
+        <script defer data-site="s_n7cd37yt" data-scroll-depth="" data-outbound-links="" src="https://a7s.ai/js/a7s.js" />
         
         {/* Initial consent configuration for GTM/GA */}
         <Script id="consent-config" strategy="beforeInteractive">
