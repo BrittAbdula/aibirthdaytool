@@ -5,9 +5,11 @@ import {
 } from './gpt-image-2';
 
 interface CardContentParams {
+    fetchImpl?: typeof fetch;
     cardType: CardType;
     size: string;
     userPrompt: string;
+    callBackUrl?: string;
     modificationFeedback?: string;
     previousCardId?: string;
 }
@@ -35,9 +37,10 @@ export async function generateCardImageWithGptImage2(params: CardContentParams, 
     try {
         const result = await requestGptImage2Generation({
             prompt: userPrompt,
+            callBackUrl: params.callBackUrl,
             size,
             quality,
-        });
+        }, params.fetchImpl);
 
         return {
             taskId: result.taskId,

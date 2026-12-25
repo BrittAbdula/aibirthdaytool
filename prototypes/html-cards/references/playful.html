@@ -1,0 +1,23 @@
+<style>
+:root{--ground:#f4cda9;--ink:#323329;--accent:#a7512d;--accent2:#ffecd3}
+main.card{background:var(--ground);color:var(--ink);padding:28px;display:flex;flex-direction:column;gap:16px;font-family:'Bricolage Grotesque',sans-serif}
+h1,p{margin:0}h1{font-size:clamp(34px,11.8cqw,44px);line-height:1.04;letter-spacing:-.045em;font-weight:800;text-wrap:balance;max-width:100%}
+.letter{font-size:18px;line-height:1.45}.toy-space{flex:1;min-height:132px;display:grid;place-items:center;padding:10px 0}
+.cookie{position:relative;width:152px;height:152px;border:2px solid var(--ink);border-radius:49% 51% 47% 53%;background:var(--accent2);box-shadow:4px 5px 0 var(--ink);cursor:pointer;touch-action:manipulation}
+.cookie:before{content:'';position:absolute;inset:9px;border:1px dashed var(--accent);border-radius:50%;background:radial-gradient(ellipse at 25% 22%,var(--accent) 0 7px,transparent 8px),radial-gradient(ellipse at 72% 25%,var(--accent) 0 9px,transparent 10px),radial-gradient(ellipse at 45% 78%,var(--accent) 0 8px,transparent 9px),radial-gradient(ellipse at 80% 66%,var(--accent) 0 6px,transparent 7px),radial-gradient(ellipse at 18% 60%,var(--accent) 0 5px,transparent 6px)}
+.face{position:absolute;left:58px;top:60px;width:5px;height:7px;background:var(--ink);border-radius:50%;box-shadow:25px 0 var(--ink)}
+.face:after{content:'';position:absolute;top:14px;left:8px;width:16px;height:9px;border-bottom:2px solid var(--ink);border-radius:50%;transform:rotate(-12deg);transition:transform .4s}
+.cookie:after{content:'';position:absolute;right:-6px;top:-6px;width:44px;height:44px;border-radius:50%;background:var(--ground);box-shadow:inset 2px -2px var(--ink)}
+.cookie[data-done] .face:after{transform:rotate(0) scale(1.35)}.cookie[data-pulse]{animation:wobble .55s ease}
+.postscript{min-height:38px;font:500 24px/1.2 'Caveat',cursive;opacity:0;transform:translateY(5px);transition:opacity .6s,transform .6s}
+html[data-revealed] .postscript{opacity:1;transform:none}.closing{padding-top:16px;border-top:1px solid var(--ink);font-size:14px;line-height:1.3}
+h1{animation:arrive .6s both}.letter{animation:arrive .6s .12s both}.toy-space{animation:arrive .7s .25s both}.cookie:focus-visible{outline:2px dashed var(--ink);outline-offset:7px}
+@keyframes arrive{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:none}}@keyframes wobble{35%{transform:rotate(-8deg) scale(.94)}70%{transform:rotate(5deg)}100%{transform:none}}
+</style>
+<main class="card">
+  <h1 data-slot="headline">Okay, I ate the last cookie.</h1>
+  <p class="letter" data-slot="line-1">Sorryyyy 🙈</p>
+  <div class="toy-space"><button type="button" class="cookie" data-act="tap" data-hint="a tiny peace offering" data-haptic="soft" aria-label="Tap the cookie for a peace offering"><span class="face" aria-hidden="true"></span></button></div>
+  <p class="postscript">Cookie debt: two batches.</p>
+  <p class="closing" data-slot="closing">Your snack thief</p>
+</main>

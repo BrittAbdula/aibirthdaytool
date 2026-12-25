@@ -1,927 +1,447 @@
 'use client'
 
-import React, { useState, useEffect, useCallback } from 'react'
-import { Button } from "@/components/ui/button"
-import { Textarea } from "@/components/ui/textarea"
-import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog"
-import { extractEditableFields, updateSvgContent, cn, fetchSvgContent } from '@/lib/utils'
-import NextImage from 'next/image'
-import { DownloadIcon, CopyIcon, PaperPlaneIcon, EnvelopeClosedIcon, Pencil1Icon } from '@radix-ui/react-icons'
-import { useToast } from "@/hooks/use-toast"
-import { recordUserAction } from '@/lib/action'
-import dynamic from 'next/dynamic'
-import { useRouter } from 'next/navigation'
-import { EyeOpenIcon } from '@radix-ui/react-icons'
-import SpotifySearch from '@/components/SpotifySearch'
-import { CardType } from '@/lib/card-config'
-import { Switch } from '@/components/ui/switch'
-import { Skeleton } from "@/components/ui/skeleton"
-import { Input } from "@/components/ui/input"
-import { Label } from "@/components/ui/label"
-import { RecommendedCards } from '@/components/RecommendedCards'
+import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties } from 'react'
+import Link from 'next/link'
 import { useSession } from 'next-auth/react'
-import { Paywall } from '@/components/paywall/Paywall'
-import { Crown, MessageCircle, Sparkles } from "lucide-react"
-import {
-  getDefaultMomentConfig,
-  isMomentDefaultEnabled,
-  parseMomentConfig,
-  type MomentConfig,
-} from '@/lib/moment-config'
+import { Copy, Download } from 'lucide-react'
+import InteractiveCard from '@/components/InteractiveCard'
+import WordingOptions from '@/components/WordingOptions'
+import CardOnDesk, { PictureOnDesk } from '@/components/editor/CardOnDesk'
+import EnvelopeFields from '@/components/editor/EnvelopeFields'
+import LetterField from '@/components/editor/LetterField'
+import QuestionFields, { fromQuestion, toQuestion, type Question } from '@/components/editor/QuestionFields'
+import SendDialog, { type SavedCard } from '@/components/editor/SendDialog'
+import SongPicker, { type Song } from '@/components/editor/SongPicker'
+import { parseDrawing, useDrawing, type Edits } from '@/components/editor/useDrawing'
+import { isVideoUrl } from '@/components/CardPicture'
+import { Switch } from '@/components/ui/switch'
+import { useToast } from '@/hooks/use-toast'
+import { useCardEntitlements } from '@/hooks/useCardEntitlements'
+import { recordUserAction } from '@/lib/action'
+import { trackCard } from '@/lib/card-events'
+import { copyCard, openDownloadPage, saveCard, svgUrl } from '@/lib/card-file'
+import { hasWords, mentions, replaceName } from '@/lib/card-text'
+import { stationeryFor } from '@/lib/envelope'
+import { interactiveCardUrl, parseInteractiveCard, type InteractiveCardDocument } from '@/lib/interactive-card/document'
+import { getDefaultMomentConfig, parseMomentConfig } from '@/lib/moment-config'
+import { getSeoCardTypeLabel } from '@/lib/seo'
+import { readStudioDraft } from '@/lib/studio-draft'
+import { fetchSvgContent } from '@/lib/utils'
+import '@/components/my-cards/my-cards.css'
+import '@/components/editor/editor.css'
 
-const WHATSAPP_SHARE_TEXT: Record<string, string> = {
-  sorry: 'I made something for you. Please open it 🥺',
-  birthday: 'I made you a little surprise 🎁 Open it:',
-  love: 'Made this thinking of you 💌',
-  valentine: 'Made this thinking of you 💌',
-  anniversary: 'For us. Open it 💕',
-  thankyou: 'A little thank you, just for you 💛',
+/** What the page was opened with. Changes are kept apart from it, so each can be undone. */
+interface OpenedCard {
+  kind: 'drawing' | 'interactive' | 'picture' | 'video'
+  svg: string
+  document: InteractiveCardDocument | null
+  url: string
+  originalCardId: string
+  relationship: string
+  requirements: string
+  /** The names it was made with, which may be somebody else's. */
+  madeFor: string
+  madeBy: string
+  /** Everything we know it should say, to tell drawn lettering from pictures. */
+  said: string
+  /** A link of their own that people may already have. */
+  link: { id: string; customUrl: string; isPublic: boolean; keepsMoment: boolean } | null
 }
 
-function getWhatsappShareText(cardType: string, link: string): string {
-  const intro = WHATSAPP_SHARE_TEXT[cardType] || 'I made this for you 💌'
-  return `${intro} ${link}`
+interface Written {
+  to: string
+  from: string
+  letter: string
+  edits: Edits
+  /** Words of an interactive card. */
+  parts: { headline: string; letter: string; closing: string; surprise: string }
 }
 
-const IsMobileWrapper = dynamic(() => import('@/components/IsMobileWrapper'), { ssr: false })
+const NOTHING_WRITTEN: Written = { to: '', from: '', letter: '', edits: {}, parts: { headline: '', letter: '', closing: '', surprise: '' } }
 
-export default function EditCardClient({ params }: { params: { cardId: string, cardType: CardType } }) {
-  const router = useRouter()
+/** Reloading or going back must not lose a letter. */
+const keepKey = (cardId: string) => `mewtrucard.edit.${cardId}`
+function readKept(cardId: string): Written | null {
+  try {
+    const kept = JSON.parse(sessionStorage.getItem(keepKey(cardId)) || 'null')
+    return typeof kept?.letter === 'string' && kept.edits && kept.parts ? { ...NOTHING_WRITTEN, ...kept } : null
+  } catch { return null }
+}
+function keep(cardId: string, written: Written | null) {
+  try {
+    if (written) sessionStorage.setItem(keepKey(cardId), JSON.stringify(written))
+    else sessionStorage.removeItem(keepKey(cardId))
+  } catch { /* Storage is optional in private browsing. */ }
+}
+
+const partsOf = (document: InteractiveCardDocument): Written['parts'] => ({
+  headline: document.headline, letter: document.lines.join('\n\n'), closing: document.closing, surprise: document.reveal,
+})
+
+/** The old editor offered this as "Happy Birthday Song"; on Spotify it plays something else entirely. */
+const WRONG_BIRTHDAY_SONG = '5cF0dROlMOK5uNZtivgu50'
+
+/** Only what a web address can hold, as it is typed. */
+const asAddress = (value: string) => value.toLowerCase().replace(/[\s_]+/g, '-').replace(/[^a-z0-9-]/g, '').slice(0, 60)
+
+export default function EditCardClient({ params }: { params: { cardId: string; cardType: string } }) {
   const { cardId, cardType } = params
-  const [svgContent, setSvgContent] = useState('')
-  const [originalContent, setOriginalContent] = useState('')
-  const [originalCardId, setOriginalCardId] = useState('')
-  const [editableFields, setEditableFields] = useState<Record<string, string>>({})
-  const [imageSrc, setImageSrc] = useState<string>('')
-
-  // Helper function to determine if URL is a video
-  const isVideo = (url?: string) => {
-    if (!url) return false;
-    const videoExtensions = ['.mp4', '.mov', '.avi', '.webm', '.ogg'];
-    return videoExtensions.some(ext => url.toLowerCase().includes(ext));
-  };
-  const [isModalOpen, setIsModalOpen] = useState(false)
-  const [shareLink, setShareLink] = useState('')
-  const [editedCardId, setEditedCardId] = useState('')
-  const [selectedMusic, setSelectedMusic] = useState<{ id: string; name: string; artist: string } | null>(null)
-  const [enableMusic, setEnableMusic] = useState(false)
-  const [isSending, setIsSending] = useState(false)
-  const [isLoading, setIsLoading] = useState(true)
-  const { toast } = useToast()
-  const [enableCustomUrl, setEnableCustomUrl] = useState(false)
-  const [customUrl, setCustomUrl] = useState('')
-  const [isCopied, setIsCopied] = useState(false)
-  const [relationship, setRelationship] = useState('')
-  const [recipientName, setRecipientName] = useState('')
-  const [senderName, setSenderName] = useState('')
-  const [message, setMessage] = useState('')
-  const [requirements, setRequirements] = useState('')
-  const [isPublic, setIsPublic] = useState(true)
-  // Interactive Moment layer (e.g. the "Forgive me?" game on sorry cards)
-  const [momentEnabled, setMomentEnabled] = useState(false)
-  const [momentConfig, setMomentConfig] = useState<MomentConfig | null>(null)
-  const [momentDirty, setMomentDirty] = useState(false)
-  const [isPersonalizingMoment, setIsPersonalizingMoment] = useState(false)
-  const [isPaywallOpen, setIsPaywallOpen] = useState(false)
-  const [showPremiumTooltip, setShowPremiumTooltip] = useState(false)
   const { data: session } = useSession()
-  const [isPremiumUser, setIsPremiumUser] = useState(false)
+  const { toast } = useToast()
+  const { paidAccess, isLoading: isCheckingAccess } = useCardEntitlements(cardId)
 
-  useEffect(() => {
-    if (session?.user) {
-      setIsPremiumUser((session as any).user?.plan === 'PREMIUM')
-    } else {
-      setIsPremiumUser(false)
+  const [status, setStatus] = useState<'loading' | 'ready' | 'missing' | 'failed'>('loading')
+  const [card, setCard] = useState<OpenedCard | null>(null)
+  const [opened, setOpened] = useState<Written>(NOTHING_WRITTEN)
+  const [written, setWritten] = useState<Written>(NOTHING_WRITTEN)
+  const [restored, setRestored] = useState(false)
+  const [songOn, setSongOn] = useState(false)
+  const [song, setSong] = useState<Song | null>(null)
+  const [questionOn, setQuestionOn] = useState(false)
+  const [question, setQuestion] = useState<Question | null>(null)
+  const [addressOn, setAddressOn] = useState(false)
+  const [address, setAddress] = useState('')
+  const [isPublic, setIsPublic] = useState(false)
+  const [publicTouched, setPublicTouched] = useState(false)
+  const [busy, setBusy] = useState<'save' | 'copy' | 'download' | null>(null)
+  const [problem, setProblem] = useState('')
+  const [saved, setSaved] = useState<SavedCard | null>(null)
+  const [sending, setSending] = useState(false)
+  const lastSaved = useRef('')
+
+  const label = getSeoCardTypeLabel(cardType).toLowerCase()
+  const name = written.to.trim()
+  const write = useCallback((change: Partial<Written>) => { setProblem(''); setWritten(current => ({ ...current, ...change })) }, [])
+
+  /* ————— Opening the card ————— */
+
+  const load = useCallback(async () => {
+    setStatus('loading')
+    const start = (next: OpenedCard, text: Omit<Written, 'edits' | 'parts'>) => {
+      const fresh: Written = { ...text, edits: {}, parts: next.document ? partsOf(next.document) : NOTHING_WRITTEN.parts }
+      const kept = readKept(cardId)
+      setCard(next)
+      setOpened(fresh)
+      setWritten(kept || fresh)
+      setRestored(!!kept)
+      setStatus('ready')
     }
-  }, [session])
+    try {
+      const defaults = getDefaultMomentConfig(cardType)
+      setQuestion(defaults && toQuestion(defaults))
 
-  useEffect(() => {
-    if (showPremiumTooltip) {
-      const timer = setTimeout(() => {
-        setShowPremiumTooltip(false)
-      }, 3000)
-      return () => clearTimeout(timer)
-    }
-  }, [showPremiumTooltip])
-
-  useEffect(() => {
-    const fetchCardData = async () => {
+      // The blank template of an occasion.
       if (cardId === '1') {
-        setIsLoading(true)
-        try {
-          const content = await fetchSvgContent('https://store.celeprime.com/' + cardType + '.svg')
-          if (content) {
-            setSvgContent(content)
-            setOriginalContent(content)
-            setOriginalCardId('1')
-            setRelationship('')
-            setMessage('')
-            setMomentConfig(getDefaultMomentConfig(cardType))
-            setMomentEnabled(isMomentDefaultEnabled(cardType))
-            setEditableFields(extractEditableFields(content))
-            updateImageSrc(content)
-          } else {
-            throw new Error('Failed to fetch SVG content')
-          }
-        } catch (error) {
-          console.error('Error fetching template SVG:', error)
-          toast({
-            variant: "destructive",
-            description: "Failed to load template. Please try again.",
-          })
-        } finally {
-          setIsLoading(false)
-        }
-        return
-      }
-      setIsLoading(true)
-      try {
-        const response = await fetch(`/api/cards/${cardId}?cardType=${cardType}`)
-        if (response.ok) {
-          const data = await response.json()
-          const content = data.editedContent
-          setSvgContent(content)
-          setOriginalContent(content)
-          setOriginalCardId(data.originalCardId)
-          setRelationship(data.relationship)
-          setRecipientName(data.recipientName)
-          setSenderName(data.senderName)
-          setMessage(data.message)
-          setRequirements(data.requirements)
-          setIsPublic(data.isPublic)
-          const savedMoment = parseMomentConfig(data.momentConfig)
-          if (savedMoment) {
-            setMomentConfig(savedMoment)
-            setMomentEnabled(true)
-          } else {
-            setMomentConfig(getDefaultMomentConfig(cardType))
-            setMomentEnabled(data.id ? false : isMomentDefaultEnabled(cardType))
-          }
-          setEditableFields(extractEditableFields(content))
-          if (content) {
-            updateImageSrc(content)
-          } else {
-            setImageSrc(data.r2Url)
-          }
-        } else {
-          console.error('Failed to fetch card data')
-        }
-      } catch (error) {
-        console.error('Error fetching card data:', error)
-      } finally {
-        setIsLoading(false)
-      }
-    }
-
-    fetchCardData()
-  }, [])
-
-  const updateImageSrc = useCallback((content: string) => {
-    if (typeof window === 'undefined') return
-    const dataUrl = `data:image/svg+xml;charset=utf-8,${encodeURIComponent(content)}`
-    setImageSrc(dataUrl)
-  }, [])
-
-  const handleFieldChange = (fieldName: string, value: string) => {
-    const updatedFields = { ...editableFields, [fieldName]: value }
-    setEditableFields(updatedFields)
-    const updatedSvgContent = updateSvgContent(svgContent, updatedFields)
-    setSvgContent(updatedSvgContent)
-    updateImageSrc(updatedSvgContent)
-  }
-
-  const convertSvgToPng = (): Promise<string> => {
-    return new Promise((resolve, reject) => {
-      // If it's a video, just return the video URL directly
-      if (isVideo(imageSrc)) {
-        resolve(imageSrc)
+        const svg = await fetchSvgContent(`https://store.celeprime.com/${cardType}.svg`)
+        if (!svg || !parseDrawing(svg)) { setStatus('missing'); return }
+        start({ kind: 'drawing', svg, document: null, url: '', originalCardId: '1', relationship: '', requirements: '', madeFor: '', madeBy: '', said: '', link: null },
+          { to: readStudioDraft().recipientName || '', from: '', letter: '' })
         return
       }
 
-      if (!imageSrc.startsWith('data:image/svg+xml')) {
-        // If it's not an SVG (likely an r2Url), just return the image source
-        resolve(imageSrc)
-        return
-      }
-
-      const img = new Image()
-      img.onload = () => {
-        const canvas = document.createElement('canvas')
-        const scale = 2.5
-        canvas.width = img.width * scale
-        canvas.height = img.height * scale
-        const ctx = canvas.getContext('2d')
-        if (ctx) {
-          ctx.imageSmoothingEnabled = true
-          ctx.imageSmoothingQuality = 'high'
-          ctx.drawImage(img, 0, 0, canvas.width, canvas.height)
-        }
-        resolve(canvas.toDataURL('image/png', 1.0))
-      }
-      img.onerror = () => reject('Error loading SVG')
-      img.src = imageSrc
-    })
-  }
-
-  const handleCopy = async () => {
-    if (!isPremiumUser) {
-      try {
-        const mediaUrl = await convertSvgToPng()
-        const gateKey = crypto.randomUUID()
-        const payload = { src: mediaUrl, intent: 'copy' as const, ts: Date.now() }
-        localStorage.setItem(`mewtrucard_gate_${gateKey}`, JSON.stringify(payload))
-        window.open(`/${cardType}/edit/${cardId}/download?k=${gateKey}`, '_blank', 'noopener,noreferrer')
-      } catch {
-        // ignore
-      }
-      return
-    }
-    try {
-      const mediaUrl = await convertSvgToPng()
-      
-      // For videos, copy the URL to clipboard instead of the video itself
-      if (isVideo(mediaUrl)) {
-        await navigator.clipboard.writeText(mediaUrl)
-        toast({ description: "Video URL copied" })
-      } else {
-        const blob = await fetch(mediaUrl).then(res => res.blob())
-        await navigator.clipboard.write([
-          new ClipboardItem({ 'image/png': blob })
-        ])
-        toast({ description: "Image copied" })
-      }
-      
-      await recordUserAction(cardId, 'copy')
-    } catch (err) {
-      console.error('Copy failed: ', err)
-      toast({
-        variant: "destructive",
-        description: "Copy failed. Try long-press.",
-      })
-    }
-  }
-
-  const handleDownload = async (isMobile: boolean) => {
-    if (!isPremiumUser) {
-      try {
-        const mediaUrl = await convertSvgToPng()
-        // persist current edited media for the gate page
-        const gateKey = crypto.randomUUID()
-        const payload = { src: mediaUrl, intent: 'download' as const, ts: Date.now() }
-        localStorage.setItem(`mewtrucard_gate_${gateKey}`, JSON.stringify(payload))
-        window.open(`/${cardType}/edit/${cardId}/download?k=${gateKey}`, '_blank', 'noopener,noreferrer')
-      } catch {
-        // ignore
-      }
-      return
-    }
-    if (isMobile) {
-      try {
-        const mediaUrl = await convertSvgToPng()
-        const link = document.createElement('a')
-        link.href = mediaUrl
-        link.target = '_blank'
-        document.body.appendChild(link)
-        link.click()
-        document.body.removeChild(link)
-
-        toast({
-          description: isVideo(mediaUrl) ? "Long-press on the video to save" : "Long-press on the image to save",
-          duration: 5000,
-        });
-        await recordUserAction(cardId, 'download')
-      } catch (err) {
-        console.error('Mobile download failed:', err)
-        toast({
-          variant: "destructive",
-          description: isVideo(imageSrc) ? "Failed to open video. Try again." : "Failed to open image. Try again.",
-        })
-      }
-      return;
-    }
-
-    try {
-      const mediaUrl = await convertSvgToPng()
-      const link = document.createElement('a')
-      link.href = mediaUrl
-      
-      if (isVideo(mediaUrl)) {
-        link.download = `${cardType}_card.mp4`
-        toast({ description: "Video downloaded" })
-      } else {
-        link.download = `${cardType}_card.png`
-        toast({ description: "High quality image downloaded" })
-      }
-      
-      document.body.appendChild(link)
-      link.click()
-      document.body.removeChild(link)
-      await recordUserAction(cardId, 'download')
-    } catch (err) {
-      console.error('Download failed: ', err)
-      toast({
-        variant: "destructive",
-        description: "Download failed. Try again.",
-      })
-    }
-  }
-
-  const handleSend = async () => {
-    setIsSending(true)
-    try {
-      if (svgContent === originalContent && editedCardId && !customUrl && !momentDirty) {
-        const shareUrl = editedCardId ?
-          `${window.location.origin}/to/${customUrl || editedCardId}` :
-          `${window.location.origin}/`
-        setShareLink(shareUrl)
-        setIsModalOpen(true)
-        return
-      }
-
-      const response = await fetch('/api/edited-cards', {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-        },
-        body: JSON.stringify({
-          editedCardId,
-          cardType,
-          originalCardId: originalCardId,
-          editedContent: svgContent,
-          r2Url: imageSrc,
-          spotifyTrackId: enableMusic ? selectedMusic?.id : null,
-          customUrl: enableCustomUrl ? customUrl : null,
-          relationship: relationship,
-          recipientName: recipientName,
-          senderName: senderName,
-          message: message,
-          requirements: requirements,
-          isPublic: isPublic,
-          momentConfig: momentEnabled && momentConfig ? momentConfig : null,
-        }),
-      })
-
-      if (!response.ok) {
-        const errorPayload = await response.json().catch(() => null)
-        throw new Error(errorPayload?.error || 'Failed to save edited card')
-      }
-
-      const { id, customUrl: responseCustomUrl } = await response.json()
-      setEditedCardId(id)
-      const shareUrl = `${window.location.origin}/to/${responseCustomUrl || id}`
-      setShareLink(shareUrl)
-      setOriginalContent(svgContent)
-      setMomentDirty(false)
-      setIsModalOpen(true)
-
-      toast({
-        description: responseCustomUrl ?
-          `Card created with custom URL: ${responseCustomUrl}` :
-          "Card created successfully",
-      })
-
-      // Analytics is best-effort and must not turn a successful save into a
-      // failed send. UserAction references the original ApiLog card ID.
-      void recordUserAction(originalCardId || cardId, 'send').catch((error) => {
-        console.error('Failed to record send action:', error)
-      })
-    } catch (error) {
-      console.error('Error sending card:', error)
-      toast({
-        variant: "destructive",
-        description: "Failed to send card. Please try again.",
-      })
-    } finally {
-      setIsSending(false)
-    }
-  }
-
-  const handleCopyLink = () => {
-    navigator.clipboard.writeText(shareLink)
-    toast({ description: "Link copied to clipboard" })
-    setIsCopied(true)
-    setTimeout(() => setIsCopied(false), 2000)
-  }
-
-  const handleShare = (platform: string) => {
-    let url = ''
-    switch (platform) {
-      case 'twitter':
-        url = `https://twitter.com/intent/tweet?url=${encodeURIComponent(shareLink)}`
-        break
-      case 'linkedin':
-        url = `https://www.linkedin.com/sharing/share-offsite/?url=${encodeURIComponent(shareLink)}`
-        break
-      case 'email':
-        url = `mailto:?body=${encodeURIComponent(shareLink)}`
-        break
-      case 'whatsapp':
-        url = `https://wa.me/?text=${encodeURIComponent(getWhatsappShareText(cardType, shareLink))}`
-        break
-    }
-    window.open(url, '_blank')
-  }
-
-  const updateMomentField = (patch: Partial<MomentConfig>) => {
-    setMomentConfig((current) => (current ? { ...current, ...patch } : current))
-    setMomentDirty(true)
-  }
-
-  const handleMomentToggle = (checked: boolean) => {
-    setMomentEnabled(checked)
-    setMomentDirty(true)
-    if (checked && !momentConfig) {
-      setMomentConfig(getDefaultMomentConfig(cardType))
-    }
-  }
-
-  const handlePersonalizeMoment = async () => {
-    setIsPersonalizingMoment(true)
-    try {
-      const response = await fetch('/api/personalize-moment', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          cardType,
-          recipientName,
-          message,
-          context: requirements,
-        }),
-      })
-      if (!response.ok) throw new Error('Personalization failed')
+      const response = await fetch(`/api/cards/${encodeURIComponent(cardId)}/?cardType=${encodeURIComponent(cardType)}`)
+      if (response.status === 404) { setStatus('missing'); return }
+      if (!response.ok) throw new Error('Could not load the card')
       const data = await response.json()
-      const personalized = parseMomentConfig(data.momentConfig)
-      if (personalized) {
-        setMomentConfig(personalized)
-        setMomentDirty(true)
-        toast({
-          description: data.personalized
-            ? 'Moment personalized from your words ✨'
-            : 'Add a personal message first so we have something to work with',
-        })
+      if (!data.originalCardId) { setStatus('missing'); return }
+
+      const content: string = data.editedContent || ''
+      const document = parseInteractiveCard(content)
+      const drawing = !document && !!content && !!parseDrawing(content)
+      const url: string = data.r2Url || ''
+      if (!document && !drawing && !url) { setStatus('missing'); return }
+
+      const mine = data.mine === true
+      const savedMoment = parseMomentConfig(data.momentConfig)
+      const askable = savedMoment?.type === 'will-you' && !!defaults
+      if (askable) { setQuestion(toQuestion(savedMoment)); setQuestionOn(true) }
+      if (data.spotifyTrackId && data.spotifyTrackId !== WRONG_BIRTHDAY_SONG) { setSong({ id: data.spotifyTrackId }); setSongOn(true) }
+      const link = mine && data.id ? { id: data.id, customUrl: data.customUrl || '', isPublic: data.isPublic === true, keepsMoment: !!savedMoment && !askable } : null
+      if (link) {
+        setIsPublic(link.isPublic)
+        setAddress(link.customUrl)
+        setAddressOn(!!link.customUrl)
       }
+      const madeFor: string = data.recipientName || ''
+      const madeBy: string = data.senderName || ''
+      start({
+        kind: document ? 'interactive' : drawing ? 'drawing' : isVideoUrl(url) ? 'video' : 'picture',
+        svg: drawing ? content : '', document, url, originalCardId: data.originalCardId,
+        relationship: data.relationship || '', requirements: data.requirements || '', madeFor, madeBy, link,
+        said: [madeFor, madeBy, data.message || ''].join('\n'),
+      }, {
+        // Somebody else's card keeps its words, but it is not for their people or from them.
+        to: mine ? madeFor : readStudioDraft().recipientName || '',
+        from: mine ? madeBy : '',
+        letter: document ? '' : data.message || '',
+      })
     } catch (error) {
-      console.error('Failed to personalize moment:', error)
-      toast({ variant: 'destructive', description: 'Could not personalize right now. Your current text is kept.' })
+      console.error('Error loading card:', error)
+      setStatus('failed')
+    }
+  }, [cardId, cardType])
+
+  useEffect(() => { void load() }, [load])
+
+  const dirty = JSON.stringify(written) !== JSON.stringify(opened)
+  useEffect(() => {
+    if (status !== 'ready') return
+    const timer = setTimeout(() => keep(cardId, dirty ? written : null), 400)
+    return () => clearTimeout(timer)
+  }, [cardId, status, dirty, written])
+
+  /* ————— What the card looks like now ————— */
+
+  const drawing = useDrawing(card?.svg || '', written.edits, card?.said || '')
+  const document = useMemo((): InteractiveCardDocument | null => card?.document ? {
+    ...card.document, headline: written.parts.headline, closing: written.parts.closing, reveal: written.parts.surprise,
+    lines: written.parts.letter.split(/\n\n+/),
+  } : null, [card, written.parts])
+
+  // The preview is a small page of its own and starts over with every change, so it waits for a pause.
+  const [preview, setPreview] = useState('')
+  useEffect(() => {
+    if (!document) return
+    const next = JSON.stringify(document)
+    const timer = setTimeout(() => setPreview(next), preview ? 600 : 0)
+    return () => clearTimeout(timer)
+  }, [document, preview])
+
+  const picture = card?.kind === 'drawing' ? svgUrl(drawing.svg) : card?.url || ''
+  const alt = `${getSeoCardTypeLabel(cardType)} card${name ? ` for ${name}` : ''}`
+
+  // A borrowed card usually has other names drawn on it. Say so before it is sent.
+  const said = [written.letter, ...(card?.kind === 'drawing' ? drawing.words.map((word, index) => written.edits[index] ?? word)
+    : card?.kind === 'interactive' ? Object.values(written.parts) : [])]
+  const stale = card && [[card.madeFor.trim(), name], [card.madeBy.trim(), written.from.trim()]]
+    .find(([old, now]) => old && now && old.toLowerCase() !== now.toLowerCase() && said.some(text => mentions(text, old)))
+
+  const swapName = ([old, now]: string[]) => {
+    const swap = (text: string) => replaceName(text, old, now)
+    const edits = { ...written.edits }
+    drawing.words.forEach((word, index) => { const text = edits[index] ?? word; if (swap(text) !== text) edits[index] = swap(text) })
+    const { headline, letter, closing, surprise } = written.parts
+    write({ edits, letter: swap(written.letter), parts: { headline: swap(headline), letter: swap(letter), closing: swap(closing), surprise: swap(surprise) } })
+  }
+
+  /* ————— Taking the picture ————— */
+
+  const take = async (intent: 'copy' | 'download') => {
+    if (isCheckingAccess || busy || !picture) return
+    const video = card?.kind === 'video'
+    if (!paidAccess) {
+      if (!openDownloadPage(cardType, cardId, { src: picture, intent, recipientName: name })) {
+        toast({ variant: 'destructive', description: 'Your browser is blocking storage, so the download page can’t open.' })
+      }
+      return
+    }
+    setBusy(intent)
+    try {
+      if (intent === 'copy') {
+        await (video ? navigator.clipboard.writeText(picture) : copyCard(picture, true))
+        toast({ description: video ? 'Video link copied' : 'Picture copied' })
+      } else if (!await saveCard({ src: picture, video, clean: true, cardType, recipientName: name })) return
+      void recordUserAction(cardId, intent).catch(() => {})
+    } catch (error) {
+      console.error(`Could not ${intent} card:`, error)
+      toast({ variant: 'destructive', description: intent === 'copy' ? 'Copying didn’t work. Try downloading it instead.' : 'The download didn’t work. Please try again.' })
     } finally {
-      setIsPersonalizingMoment(false)
+      setBusy(null)
     }
   }
 
-  const handlePublicToggle = (checked: boolean) => {
-    if (!checked && !isPremiumUser) {
-      // User is trying to set to private but is not premium
-      setShowPremiumTooltip(true)
-      setTimeout(() => {
-        setIsPaywallOpen(true)
-      }, 300)
+  /* ————— Making the link ————— */
+
+  const moment = questionOn && question ? fromQuestion(question) : null
+  const ownLink = saved?.id || card?.link?.id
+  const save = async (as: 'update' | 'new') => {
+    if (busy || !card) return
+    const fail = (text: string) => { setProblem(text) }
+    if (questionOn && !moment) return fail('Fill in the question, at least one line for the shy button, and what comes after yes.')
+    if (addressOn && address && address.length < 3) return fail('The end of the link needs at least three letters.')
+    if (document && !parseInteractiveCard(document)) return fail('The front of the card and the surprise can’t be empty.')
+
+    // Guests cannot prove a link is theirs, so theirs is always saved as a new card.
+    const target = as === 'update' && session?.user?.id ? ownLink : undefined
+    const existing = card.link && target === card.link.id ? card.link : null
+    const wanted = addressOn ? address : ''
+    const draft = {
+      cardType, originalCardId: card.originalCardId,
+      editedContent: document ? JSON.stringify(document) : card.kind === 'drawing' ? drawing.svg : '',
+      r2Url: card.url,
+      spotifyTrackId: songOn && song ? song.id : null,
+      // Two cards cannot share an address: a copy leaves the first one its own.
+      customUrl: target ? wanted || null : wanted && wanted !== card.link?.customUrl ? wanted : null,
+      relationship: card.relationship, recipientName: name, senderName: written.from.trim(),
+      message: document ? null : written.letter,
+      requirements: card.requirements,
+      publishToGallery: publicTouched ? isPublic : existing ? undefined : saved ? saved.isPublic : false,
+      momentConfig: existing?.keepsMoment && !questionOn ? undefined : moment,
+      editedCardId: target,
+    }
+    const snapshot = JSON.stringify({ ...draft, editedCardId: undefined })
+    if (saved && as === 'update' && lastSaved.current === snapshot) {
+      trackCard('share_sheet_opened', { entry: 'editor', shareId: saved.id })
+      setSending(true)
       return
     }
-    setIsPublic(checked)
+
+    setBusy('save')
+    setProblem('')
+    try {
+      const response = await fetch('/api/edited-cards/', {
+        method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(draft),
+      })
+      const result = await response.json().catch(() => null)
+      if (!response.ok || !result?.id) throw new Error(result?.error || 'Your card wasn’t saved. Please try again.')
+      if (result.id !== target) {
+        trackCard('link_created', { entry: 'editor', shareId: result.id, cardId: card.originalCardId })
+        // Best effort: a failed count must not turn a saved card into a failed one.
+        void recordUserAction(card.originalCardId || cardId, 'send').catch(() => {})
+      }
+      trackCard('share_sheet_opened', { entry: 'editor', shareId: result.id })
+      setSaved({
+        id: result.id, url: `${window.location.origin}/to/${result.customUrl || result.id}/`,
+        updated: result.id === target, isPublic: draft.publishToGallery ?? isPublic,
+      })
+      lastSaved.current = snapshot
+      setOpened(written)
+      setRestored(false)
+      setSending(true)
+    } catch (error) {
+      console.error('Error saving card:', error)
+      fail(error instanceof Error && error.message !== 'Failed to fetch' ? error.message : 'Your card wasn’t saved. Check your connection and try again.')
+    } finally {
+      setBusy(null)
+    }
   }
+
+  if (status === 'missing' || status === 'failed') return (
+    <main className="ed-lost">
+      <h1>{status === 'missing' ? 'This card isn’t here any more' : 'The card didn’t load'}</h1>
+      <p>{status === 'missing' ? 'It may have been deleted, or the link may be incomplete.' : 'Check your connection, then try again.'}</p>
+      {status === 'missing'
+        ? <Link href={`/${encodeURIComponent(cardType)}/`} className="ed-button">Make a {label} card</Link>
+        : <button type="button" onClick={() => void load()} className="ed-button">Try again</button>}
+    </main>
+  )
+
+  const lines = drawing.words.map((word, index) => ({ index, word })).filter(({ word }) => hasWords(word))
+  const updates = !!session?.user?.id && !!ownLink
+  const part = (key: keyof Written['parts'], text: string) => write({ parts: { ...written.parts, [key]: text } })
 
   return (
-    <div className="min-h-screen bg-gradient-to-br from-[#FFF9F0] via-[#FFF5F7] to-[#FFF0F5] py-6 sm:py-8">
-      <div className="container mx-auto max-w-5xl">
-        {/* Header Section */}
-        <header className="text-center mb-8 sm:mb-12">
-          <h1 className="text-3xl sm:text-4xl md:text-5xl font-serif font-bold mb-3 bg-clip-text text-transparent bg-gradient-to-r from-[#FF69B4] to-[#FF1493]">
-            Design Your Perfect {cardType.charAt(0).toUpperCase() + cardType.slice(1)} Card
-          </h1>
-          <p className="text-[#6B7280] text-lg sm:text-xl italic">
-            Let your creativity shine ✨
-          </p>
+    <main className="ed" style={{ '--desk': stationeryFor(cardType).desk } as CSSProperties}>
+      <section className="ed-stage" aria-label="Your card">
+        <div className="ed-card" data-kind={card?.kind}>
+          {!card ? <div className="ed-blank" role="status"><span className="sr-only">Opening your card</span></div>
+            : card.kind === 'drawing' ? <CardOnDesk drawing={drawing} alt={alt} onEdit={(index, text) => write({ edits: { ...written.edits, [index]: text } })} />
+            : card.kind === 'interactive' ? <div className="ed-play">{preview && <InteractiveCard content={preview} title="Try your card" className="h-full max-h-none" />}</div>
+            : <PictureOnDesk src={card.url} alt={alt} />}
+        </div>
+        {card && (
+          <div className="ed-under">
+            <p>{card.kind === 'drawing' ? (drawing.spots.length ? 'Tap any words to change them' : '') : card.kind === 'interactive' ? 'Tap the card to try it' : `The words in this ${card.kind} can’t be changed`}</p>
+            {card.kind !== 'interactive' && (
+              <div>
+                <button type="button" onClick={() => void take('download')} disabled={!!busy || isCheckingAccess}><Download size={16} aria-hidden /> {busy === 'download' ? 'Preparing…' : 'Download'}</button>
+                <button type="button" onClick={() => void take('copy')} disabled={!!busy || isCheckingAccess}><Copy size={16} aria-hidden /> {busy === 'copy' ? 'Copying…' : card.kind === 'video' ? 'Copy video link' : 'Copy picture'}</button>
+              </div>
+            )}
+          </div>
+        )}
+      </section>
+
+      <div className="ed-panel">
+        <header>
+          <h1>{name ? `${name}’s ${label} card` : `Your ${label} card`}</h1>
+          {restored && (
+            <p className="ed-kept">Your changes from last time are still here. <button type="button" onClick={() => { setWritten(opened); setRestored(false) }}>Start over</button></p>
+          )}
         </header>
 
-        <div className="grid grid-cols-1 lg:grid-cols-2 gap-6 sm:gap-8">
+        <fieldset disabled={!card} className="ed-fields">
+          <section>
+            <h2>The envelope</h2>
+            <EnvelopeFields cardType={cardType} to={written.to} from={written.from} onTo={to => write({ to })} onFrom={from => write({ from })} />
+          </section>
 
-          {/* Edit Section */}
-          <div className="bg-white/90 backdrop-blur p-4 sm:p-6 rounded-2xl shadow-lg">
-            <h2 className="text-2xl font-semibold mb-6 text-[#4A4A4A] text-center flex items-center justify-center gap-2">
-              <span className="text-pink-400">✏️</span>
-              Customize Your Card
-              <span className="text-pink-400">✏️</span>
-            </h2>
-            <div className="space-y-5">
-              {Object.entries(editableFields).map(([fieldName, value]) => (
-                <div key={fieldName} className="group transition-all duration-300">
-                  <label
-                    htmlFor={fieldName}
-                    className="block mb-2 font-medium text-[#4A4A4A] group-hover:text-pink-500 transition-colors"
-                  >
-                    {fieldName.replace(/_/g, ' ')}
-                  </label>
-                  <Textarea
-                    id={fieldName}
-                    value={value}
-                    onChange={(e) => handleFieldChange(fieldName, e.target.value)}
-                    className="w-full bg-white/50 border-2 border-pink-100 rounded-xl focus:ring-pink-200 focus:border-pink-300 transition-all duration-300"
-                    rows={value.split('\n').length}
-                    placeholder={`Enter your message here...`}
-                  />
-                </div>
-              ))}
+          {card?.kind === 'interactive' ? (
+            <section className="ed-parts">
+              <h2>The words</h2>
+              <label>On the front<textarea rows={2} maxLength={400} value={written.parts.headline} onChange={event => part('headline', event.target.value)} className="ed-input" /></label>
+              <label>Inside<textarea rows={6} maxLength={4000} value={written.parts.letter} onChange={event => part('letter', event.target.value)} className="ed-input" /></label>
+              <label>Last line<textarea rows={2} maxLength={500} value={written.parts.closing} onChange={event => part('closing', event.target.value)} className="ed-input" /></label>
+              <label>The surprise, once they tap<textarea rows={3} maxLength={300} value={written.parts.surprise} onChange={event => part('surprise', event.target.value)} className="ed-input" /></label>
+              {session && <WordingOptions
+                context={{ part: 'surprise', cardType, message: [written.parts.headline, written.parts.letter].join(' ').slice(0, 3000), detail: written.parts.surprise }}
+                onChoose={text => part('surprise', text)} />}
+            </section>
+          ) : (
+            <section>
+              <h2>Your letter</h2>
+              <p className="ed-hint">They unfold it after they’ve seen the card. You can leave it out.</p>
+              <LetterField value={written.letter} to={written.to} from={written.from} onChange={letter => write({ letter })} />
+            </section>
+          )}
 
-              {/* Custom URL Section */}
-              <div className="mt-8 pt-4 border-t border-pink-100">
-                <div className="flex items-center justify-between mb-2">
-                  <Label className="text-sm font-medium text-[#4A4A4A]">
-                    Custom URL
-                  </Label>
-                  <div className="flex items-center space-x-2">
-                    <Label className="text-sm text-muted-foreground">
-                      Enable custom URL
-                    </Label>
-                    <Switch
-                      checked={enableCustomUrl}
-                      onCheckedChange={setEnableCustomUrl}
-                      className="data-[state=checked]:bg-pink-400"
-                    />
-                  </div>
-                </div>
-
-                {enableCustomUrl && (
-                  <div className="mt-2 space-y-2">
-                    <div className="flex items-center space-x-2">
-                      <span className="text-sm text-gray-500">
-                        {window.location.origin}/to/
-                      </span>
-                      <Input
-                        value={customUrl}
-                        onChange={(e) => setCustomUrl(e.target.value)}
-                        placeholder="your-custom-url"
-                        className="flex-1 bg-white/50 border-2 border-pink-100 rounded-xl focus:ring-pink-200 focus:border-pink-300"
-                      />
-                    </div>
-                    <p className="text-xs text-gray-500 italic">
-                      Only letters, numbers, and hyphens are allowed. Custom URLs are not permanently reserved and may be overwritten if used by others.
-                    </p>
-                  </div>
-                )}
-              </div>
-
-              {/* Public Visibility Section */}
-              <div className="mt-8 pt-4 border-t border-pink-100">
-                <div className="flex items-center justify-between relative">
-                  <div className="flex items-center space-x-2">
-                    <Label className="text-sm font-medium text-[#4A4A4A]">
-                      Public Visibility
-                    </Label>
-                    {!isPremiumUser && (
-                      <div className="relative">
-                        <Crown className="h-4 w-4 text-amber-500" />
-                        {showPremiumTooltip && (
-                          <div className="absolute bottom-full left-1/2 transform -translate-x-1/2 mb-2 px-3 py-2 bg-gray-800 text-white text-xs rounded-lg shadow-lg whitespace-nowrap z-10 animate-in fade-in-0 zoom-in-95 duration-200">
-                            This is a premium feature. Please upgrade to a premium plan to access it.
-                            <div className="absolute top-full left-1/2 transform -translate-x-1/2 w-0 h-0 border-l-4 border-r-4 border-t-4 border-transparent border-t-gray-800"></div>
-                          </div>
-                        )}
-                      </div>
-                    )}
-                  </div>
-                  <div className="flex items-center space-x-2">
-                    <Label className="text-sm text-muted-foreground">
-                      {isPublic ? "Public" : "Private"}
-                    </Label>
-                    <Switch
-                      checked={isPublic}
-                      onCheckedChange={handlePublicToggle}
-                      className="data-[state=checked]:bg-pink-400"
-                    />
-                  </div>
-                </div>
-              </div>
+          <section className="ed-extras">
+            <h2>If you like</h2>
+            <div className="ed-extra">
+              <label htmlFor="ed-song"><b>Play a song</b><span>It’s there to play when they open the card</span></label>
+              <Switch id="ed-song" checked={songOn} onCheckedChange={setSongOn} />
+              {songOn && <SongPicker cardType={cardType} song={song} onChange={setSong} />}
             </div>
-
-            {/* Action Buttons (Desktop/Large only) */}
-            <div className="flex-col gap-3 mt-8 hidden lg:flex sm:flex-row">
-              <Button
-                onClick={handleCopy}
-                className="flex-1 bg-gradient-to-r from-pink-400 to-pink-500 text-white hover:opacity-90 shadow-md hover:shadow-lg transition-all duration-300"
-              >
-                <CopyIcon className="mr-2 h-4 w-4" />
-                Copy
-              </Button>
-              <IsMobileWrapper>
-                {(isMobile) => (
-                  <Button
-                    onClick={() => handleDownload(isMobile)}
-                    className="flex-1 bg-gradient-to-r from-pink-500 to-pink-600 text-white hover:opacity-90 shadow-md hover:shadow-lg transition-all duration-300"
-                  >
-                    <DownloadIcon className="mr-2 h-4 w-4" />
-                    {isMobile ? "Save" : "Download"}
-                  </Button>
-                )}
-              </IsMobileWrapper>
-              <Button
-                onClick={handleSend}
-                disabled={isSending || isLoading || !originalCardId}
-                className={cn(
-                  "flex-1 text-white shadow-md hover:shadow-lg transition-all duration-300",
-                  isSending
-                    ? "bg-pink-800 cursor-wait"
-                    : "bg-gradient-to-r from-pink-600 to-pink-700 hover:opacity-90"
-                )}
-              >
-                <PaperPlaneIcon className={cn(
-                  "mr-2 h-4 w-4",
-                  isSending && "animate-spin"
-                )} />
-                {isSending ? "Sending..." : "Send"}
-              </Button>
-            </div>
-          </div>
-
-          {/* Preview Section */}
-          <div className="bg-white/90 backdrop-blur p-4 sm:p-6 rounded-2xl shadow-lg hover:shadow-xl transition-all duration-300">
-            <h2 className="text-2xl font-semibold mb-4 text-[#4A4A4A] text-center flex items-center justify-center gap-2">
-              <span className="text-pink-400">✨</span>
-              Preview
-              <span className="text-pink-400">✨</span>
-            </h2>
-            <div className="relative group rounded-xl overflow-hidden">
-              <div className="absolute -inset-1 bg-gradient-to-r from-pink-200 via-purple-200 to-pink-200 rounded-xl blur opacity-30 group-hover:opacity-50 transition duration-300"></div>
-              <div className="relative border-2 border-pink-100 rounded-xl overflow-hidden">
-                {isLoading ? (
-                  <Skeleton className="w-full aspect-[2/3] rounded-lg" />
-                ) : (
-                  <div className="relative aspect-[2/3] flex items-center justify-center">
-                    {imageSrc && (
-                      isVideo(imageSrc) ? (
-                        <video
-                          src={imageSrc}
-                          controls
-                          autoPlay
-                          muted
-                          loop
-                          className="w-full h-auto transform transition-transform duration-300 group-hover:scale-[1.02] object-contain"
-                          onLoadedData={() => setIsLoading(false)}
-                        >
-                          <source src={imageSrc} type="video/mp4" />
-                          Your browser does not support the video tag.
-                        </video>
-                      ) : (
-                        <NextImage
-                          src={imageSrc}
-                          alt={`${cardType} card preview`}
-                          width={400}
-                          height={600}
-                          className="w-full h-auto transform transition-transform duration-300 group-hover:scale-[1.02]"
-                          priority
-                          loading="eager"
-                          onLoadingComplete={() => setIsLoading(false)}
-                        />
-                      )
-                    )}
-                  </div>
-                )}
+            {question && card?.kind !== 'interactive' && (
+              <div className="ed-extra">
+                <label htmlFor="ed-question"><b>Ask them a question</b><span>The “no” button runs away when they reach for it</span></label>
+                <Switch id="ed-question" checked={questionOn} onCheckedChange={next => { setProblem(''); setQuestionOn(next) }} />
+                {questionOn && <QuestionFields question={question} onChange={next => { setProblem(''); setQuestion(next) }}
+                  context={{ cardType, recipientName: name, message: written.letter, context: card?.requirements || '' }} />}
               </div>
-            </div>
-            <div className="mt-4">
-              <div className="mb-4">
-                <label className="block text-sm font-medium mb-2">Personal Message</label>
-                <Textarea
-                  value={message}
-                  onChange={(e) => setMessage(e.target.value)}
-                  placeholder="Add a personal message that will appear with your card..."
-                  className="w-full bg-white/50 border-2 border-pink-100 rounded-xl focus:ring-pink-200 focus:border-pink-300 transition-all duration-300"
-                  rows={3}
-                />
-              </div>
-              <div className="flex items-center justify-between mb-2">
-                <div className="space-y-1">
-                  <label className="text-sm font-medium">Music</label>
-                  <p className="text-xs text-muted-foreground">Add a song to make your card more special</p>
-                </div>
-                <div className="flex items-center space-x-2">
-                  <label className="text-sm text-muted-foreground">Enable music</label>
-                  <Switch
-                    checked={enableMusic}
-                    onCheckedChange={setEnableMusic}
-                    className="data-[state=checked]:bg-pink-400"
-                  />
-                </div>
-              </div>
-              {enableMusic && (
-                <SpotifySearch
-                  cardType={cardType}
-                  onSelect={async (song) => {
-                    console.log('Selected song:', song)
-                    setSelectedMusic(song)
-                    // Record the selection
-                    try {
-                      await fetch('/api/spotify/record-selection', {
-                        method: 'POST',
-                        headers: {
-                          'Content-Type': 'application/json',
-                        },
-                        body: JSON.stringify({
-                          cardType,
-                          song
-                        })
-                      })
-                    } catch (error) {
-                      console.error('Failed to record song selection:', error)
-                    }
-                  }}
-                />
-              )}
-
-              {/* Interactive Moment Section */}
-              {getDefaultMomentConfig(cardType) && (
-                <div className="mt-6 pt-4 border-t border-pink-100">
-                  <div className="flex items-center justify-between mb-2">
-                    <div className="space-y-1">
-                      <label className="text-sm font-medium">
-                        {momentConfig?.type === 'forgive-me' ? 'The "Forgive me?" game' : 'The "Will you?" game'}
-                        <span className="ml-2 text-xs text-pink-500 font-normal">Free</span>
-                      </label>
-                      <p className="text-xs text-muted-foreground">
-                        After your message, they get a question — and a &quot;no&quot; button that playfully runs away
-                      </p>
-                    </div>
-                    <Switch
-                      checked={momentEnabled}
-                      onCheckedChange={handleMomentToggle}
-                      className="data-[state=checked]:bg-pink-400"
-                    />
-                  </div>
-
-                  {momentEnabled && momentConfig && (
-                    <div className="mt-3 space-y-3">
-                      <Button
-                        type="button"
-                        variant="outline"
-                        onClick={handlePersonalizeMoment}
-                        disabled={isPersonalizingMoment}
-                        className="w-full border-pink-200 text-pink-600 hover:bg-pink-50"
-                      >
-                        <Sparkles className={cn('mr-2 h-4 w-4', isPersonalizingMoment && 'animate-spin')} />
-                        {isPersonalizingMoment ? 'Writing from your words...' : 'Personalize from my message ✨'}
-                      </Button>
-                      <div>
-                        <Label className="text-xs text-muted-foreground">The question</Label>
-                        <Input
-                          value={momentConfig.askText}
-                          maxLength={120}
-                          onChange={(e) => updateMomentField({ askText: e.target.value })}
-                          className="mt-1 bg-white/50 border-2 border-pink-100 rounded-xl"
-                        />
-                      </div>
-                      <div>
-                        <Label className="text-xs text-muted-foreground">
-                          Lines the &quot;no&quot; button says as it dodges (one per line)
-                        </Label>
-                        <Textarea
-                          value={momentConfig.dodgePhrases.join('\n')}
-                          rows={4}
-                          onChange={(e) =>
-                            updateMomentField({
-                              dodgePhrases: e.target.value
-                                .split('\n')
-                                .map((line) => line.trim().slice(0, 120))
-                                .filter(Boolean)
-                                .slice(0, 8),
-                            })
-                          }
-                          className="mt-1 bg-white/50 border-2 border-pink-100 rounded-xl"
-                        />
-                      </div>
-                      <div>
-                        <Label className="text-xs text-muted-foreground">After they say yes</Label>
-                        <Input
-                          value={momentConfig.resolutionText}
-                          maxLength={160}
-                          onChange={(e) => updateMomentField({ resolutionText: e.target.value })}
-                          className="mt-1 bg-white/50 border-2 border-pink-100 rounded-xl"
-                        />
-                      </div>
-                    </div>
-                  )}
+            )}
+            <div className="ed-extra">
+              <label htmlFor="ed-address"><b>Name the link</b><span>End it with words instead of a code</span></label>
+              <Switch id="ed-address" checked={addressOn} onCheckedChange={next => { setProblem(''); setAddressOn(next) }} />
+              {addressOn && (
+                <div className="ed-address">
+                  <label><span>mewtrucard.com/to/</span><input value={address} onChange={event => { setProblem(''); setAddress(asAddress(event.target.value)) }} aria-label="End of the link" placeholder="for-mia" autoCapitalize="none" autoCorrect="off" spellCheck={false} /></label>
+                  <p className="ed-hint">Pick something nobody else would. If another card takes the same name later, the link opens that one.</p>
                 </div>
               )}
             </div>
-
-            {/* Action Buttons (Mobile only) */}
-            <div className="flex flex-col gap-3 mt-8 lg:hidden">
-              <Button
-                onClick={handleCopy}
-                className="flex-1 bg-gradient-to-r from-pink-400 to-pink-500 text-white hover:opacity-90 shadow-md hover:shadow-lg transition-all duration-300"
-              >
-                <CopyIcon className="mr-2 h-4 w-4" />
-                Copy
-              </Button>
-              <IsMobileWrapper>
-                {(isMobile) => (
-                  <Button
-                    onClick={() => handleDownload(isMobile)}
-                    className="flex-1 bg-gradient-to-r from-pink-500 to-pink-600 text-white hover:opacity-90 shadow-md hover:shadow-lg transition-all duration-300"
-                  >
-                    <DownloadIcon className="mr-2 h-4 w-4" />
-                    {isMobile ? "Save" : "Download"}
-                  </Button>
-                )}
-              </IsMobileWrapper>
-              <Button
-                onClick={handleSend}
-                disabled={isSending || isLoading || !originalCardId}
-                className={cn(
-                  "flex-1 text-white shadow-md hover:shadow-lg transition-all duration-300",
-                  isSending
-                    ? "bg-pink-800 cursor-wait"
-                    : "bg-gradient-to-r from-pink-600 to-pink-700 hover:opacity-90"
-                )}
-              >
-                <PaperPlaneIcon className={cn(
-                  "mr-2 h-4 w-4",
-                  isSending && "animate-spin"
-                )} />
-                {isSending ? "Sending..." : "Send"}
-              </Button>
+            <div className="ed-extra">
+              <label htmlFor="ed-public"><b>Show it in the gallery</b><span>{isPublic ? 'Anyone can see and reuse this card, names and all' : 'Only people with the link can open it'}</span></label>
+              <Switch id="ed-public" checked={isPublic} onCheckedChange={next => { setIsPublic(next); setPublicTouched(true) }} />
             </div>
+          </section>
+
+          {lines.length > 0 && (
+            <details className="ed-lines">
+              <summary>See the card’s words as a list</summary>
+              {lines.map(({ index, word }) => {
+                const text = written.edits[index] ?? word
+                return <textarea key={index} aria-label={`Words on the card: ${word.replace(/\n/g, ' ')}`} value={text} rows={text.split('\n').length} className="ed-input"
+                  onChange={event => write({ edits: { ...written.edits, [index]: event.target.value } })} />
+              })}
+            </details>
+          )}
+        </fieldset>
+
+        <div className="ed-bar" data-bottom-bar="shown">
+          {stale && <p className="ed-name"><span>It still says {stale[0]}.</span><button type="button" onClick={() => swapName(stale)}>Change to {stale[1]}</button></p>}
+          {problem && <p role="alert" className="ed-problem">{problem}</p>}
+          <div>
+            <button type="button" onClick={() => void save('update')} disabled={!card || !!busy} className="ed-button">
+              {busy === 'save' ? 'Saving…' : updates ? (saved && !dirty ? 'Send it' : 'Update the link') : 'Get the link'}
+            </button>
+            {updates && !saved && <button type="button" onClick={() => void save('new')} disabled={!!busy} className="ed-button" data-quiet="">Save as new</button>}
           </div>
         </div>
-
-        {/* Divider */}
-        {/* <div className="my-12 h-px w-full bg-gradient-to-r from-transparent via-pink-200 to-transparent opacity-70"></div> */}
-
-        {/* Recommended Products Section */}
-        {/* <div className="bg-white/80 backdrop-blur p-6 rounded-2xl shadow-lg mb-8">
-          <RecommendedCards cardType={cardType} />
-        </div> */}
-
-        {/* Share Dialog */}
-        <Dialog open={isModalOpen} onOpenChange={setIsModalOpen}>
-          <DialogContent className="bg-white sm:max-w-lg">
-            <DialogHeader>
-              <DialogTitle className="text-2xl font-semibold text-center text-[#172326]">
-                Your card link is ready
-              </DialogTitle>
-            </DialogHeader>
-            <div className="mt-4">
-              <div className="rounded-lg border border-[#D9CEC0] bg-[#F8F4EC] p-3">
-                <code className="text-sm font-mono break-all text-[#172326]">{shareLink}</code>
-              </div>
-              {/* WhatsApp first — it's how this audience actually sends cards */}
-              <Button
-                onClick={() => handleShare('whatsapp')}
-                className="mt-5 w-full bg-[#25D366] text-white hover:bg-[#1ebe5b] text-base py-6 shadow-md"
-              >
-                <MessageCircle className="mr-2 h-5 w-5" />
-                Send on WhatsApp 💌
-              </Button>
-              <div className="mt-3 grid gap-3 sm:grid-cols-2">
-                <Button
-                  onClick={handleCopyLink}
-                  className="bg-primary text-white hover:bg-primary/90"
-                >
-                  <CopyIcon className="mr-2 h-4 w-4" />
-                  {isCopied ? "Link copied" : "Copy link"}
-                </Button>
-                <IsMobileWrapper>
-                  {(isMobile) => (
-                    <Button
-                      onClick={() => handleDownload(isMobile)}
-                      className="border border-[#D9CEC0] bg-white text-[#172326] hover:bg-[#F8F4EC]"
-                    >
-                      <DownloadIcon className="mr-2 h-4 w-4" />
-                      {isMobile ? "Save" : "Download"}
-                    </Button>
-                  )}
-                </IsMobileWrapper>
-                <Button
-                  onClick={() => handleShare('email')}
-                  className="border border-[#D9CEC0] bg-white text-[#172326] hover:bg-[#F8F4EC]"
-                >
-                  <EnvelopeClosedIcon className="mr-2 h-4 w-4" />
-                  Email
-                </Button>
-                <Button
-                  onClick={() => window.open(shareLink, '_blank')}
-                  className="border border-[#D9CEC0] bg-white text-[#172326] hover:bg-[#F8F4EC]"
-                >
-                  <EyeOpenIcon className="mr-2 h-4 w-4" />
-                  Preview
-                </Button>
-                <Button
-                  onClick={() => setIsModalOpen(false)}
-                  className="border border-[#D9CEC0] bg-white text-[#172326] hover:bg-[#F8F4EC]"
-                >
-                  <Pencil1Icon className="mr-2 h-4 w-4" />
-                  Edit again
-                </Button>
-              </div>
-            </div>
-          </DialogContent>
-        </Dialog>
-
-        <Paywall
-          isOpen={isPaywallOpen}
-          onOpenChange={setIsPaywallOpen}
-          intent="privacy"
-          source="edit_card_privacy"
-        />
       </div>
-    </div>
+
+      <SendDialog saved={saved} open={sending} onClose={() => setSending(false)} cardType={cardType} recipientName={name}
+        picture={card?.kind === 'interactive' && saved ? interactiveCardUrl(saved.id) : picture} />
+    </main>
   )
 }

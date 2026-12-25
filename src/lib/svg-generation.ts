@@ -7,6 +7,7 @@ import { FREE_SVG_MODEL } from './svg-models';
 import type { CardDirection } from './emotion-director';
 
 interface CardContentParams {
+  fetchImpl?: typeof fetch;
   cardType: CardType;
   size: string;
   userPrompt: string;
@@ -40,7 +41,7 @@ export async function generateCardSvg(params: CardContentParams, model = FREE_SV
       throw new Error('User prompt too long');
     }
 
-    const response = await requestKieSvg({ model, systemPrompt, userPrompt: finalUserPrompt });
+    const response = await requestKieSvg({ model, systemPrompt, userPrompt: finalUserPrompt }, params.fetchImpl);
 
     return {
       taskId: '',

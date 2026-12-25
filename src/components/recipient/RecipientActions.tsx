@@ -1,80 +1,101 @@
 'use client'
 
-import { useEffect } from 'react'
 import Link from 'next/link'
+import { useState } from 'react'
+import { Check } from 'lucide-react'
+import LiveCard from '@/components/live-card/LiveCard'
 import { recordUserAction } from '@/lib/action'
-import type { RecipientTheme } from '@/lib/recipient-themes'
+import { trackCard, trackSource } from '@/lib/card-events'
+import { isApology, occasionGroup } from '@/lib/card-intent'
+import { quickType } from '@/lib/quick-card'
+import { replyChoices } from '@/lib/card-replies'
+import { saveStudioDraft } from '@/lib/studio-draft'
 
 interface RecipientActionsProps {
-  /** EditedCard.id — used for share/ref attribution */
   editedCardId: string
-  /** ApiLog.cardId — UserAction rows must reference this */
   originalCardId: string
   cardType: string
-  theme: Pick<RecipientTheme, 'accent' | 'textColor' | 'buttonGradient' | 'reply'>
+  senderName?: string | null
+  ownCard: boolean
+  canReply: boolean
 }
 
-const REF_COOKIE_MAX_AGE = 60 * 60 * 24 * 30 // 30 days
+export default function RecipientActions({ editedCardId, originalCardId, cardType, senderName, ownCard, canReply }: RecipientActionsProps) {
+  const [choice, setChoice] = useState('')
+  const [sending, setSending] = useState(false)
+  const [done, setDone] = useState(false)
+  const [notice, setNotice] = useState('')
+  const fields = { entry: 'recipient', shareId: editedCardId, occasion: occasionGroup(cardType) } as const
+  const sender = senderName?.trim() || ''
 
-function track(originalCardId: string, action: 'recipient_view' | 'recipient_reply_click' | 'recipient_create_click') {
-  recordUserAction(originalCardId, action).catch(() => {
-    // tracking must never break the recipient experience
-  })
-}
-
-export default function RecipientActions({ editedCardId, originalCardId, cardType, theme }: RecipientActionsProps) {
-  useEffect(() => {
-    const key = `mtc_viewed_${editedCardId}`
-    try {
-      if (sessionStorage.getItem(key)) return
-      sessionStorage.setItem(key, '1')
-    } catch {
-      // private mode — still record the view
-    }
-    track(originalCardId, 'recipient_view')
-  }, [editedCardId, originalCardId])
-
-  const handleCreateClick = () => {
-    try {
-      document.cookie = `mtc_ref=${encodeURIComponent(editedCardId)};path=/;max-age=${REF_COOKIE_MAX_AGE};samesite=lax`
-    } catch {
-      // cookie write is best-effort
-    }
-    track(originalCardId, 'recipient_create_click')
+  function startCard(mode: 'reply' | 'remix') {
+    if (mode === 'reply' && sender) saveStudioDraft(sender)
+    trackSource(editedCardId)
+    trackCard(mode === 'reply' ? 'reply_started' : 'remix_started', { ...fields, entry: mode })
+    void recordUserAction(originalCardId, mode === 'reply' ? 'recipient_reply_click' : 'recipient_create_click').catch(() => {})
   }
 
-  return (
-    <>
-      {/* Reply CTA — completes the emotional arc */}
-      <div className="mt-6 sm:mt-8 flex justify-center animate-[fadeUp_0.8s_ease-out_0.8s_forwards] opacity-0">
-        <Link
-          href={theme.reply.href}
-          onClick={() => track(originalCardId, 'recipient_reply_click')}
-          className="inline-flex items-center justify-center rounded-full px-8 py-3.5 text-sm sm:text-base font-semibold text-white shadow-lg transition-all duration-300 hover:-translate-y-0.5 hover:shadow-xl"
-          style={{ backgroundColor: theme.accent }}
-        >
-          {theme.reply.label}
-        </Link>
-      </div>
+  async function reply() {
+    if (!choice || sending) return
+    setSending(true)
+    try {
+      const response = await fetch('/api/moment-response/', {
+        method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ cardId: editedCardId, answer: choice }),
+      })
+      if (response.status === 403) {
+        setNotice('Only the recipient can reply.')
+        setDone(true)
+        return
+      }
+      if (!response.ok) throw new Error()
+      const { alreadyAnswered } = await response.json()
+      setDone(true)
+      if (!alreadyAnswered) trackCard('reply_completed', fields)
+      setNotice(alreadyAnswered ? 'This card already has a reply.' : `Sent. ${sender || 'The sender'} will see it in My Cards.`)
+    } catch {
+      setNotice('Could not save your reply. Please try again.')
+    } finally {
+      setSending(false)
+    }
+  }
 
-      {/* Secondary actions */}
-      <div className="mt-4 sm:mt-6 flex flex-col sm:flex-row items-center justify-center gap-3 animate-[fadeUp_0.8s_ease-out_0.9s_forwards] opacity-0">
-        <Link
-          href={`/?ref=${encodeURIComponent(editedCardId)}&via=recipient`}
-          onClick={handleCreateClick}
-          className="inline-flex items-center justify-center rounded-full border bg-white/70 px-6 py-2.5 text-sm sm:text-base font-semibold backdrop-blur-sm transition-all duration-300 hover:bg-white"
-          style={{ borderColor: `${theme.accent}4d`, color: theme.accent }}
-        >
-          Make one of your own — free
+  if (ownCard) return <p id="card-reply" className="rc-note">The person you send this to can reply here, or make a card of their own.</p>
+
+  const returnType = isApology(cardType) ? 'thinking' : quickType(cardType) === 'love' ? 'love' : 'thankyou'
+  const remixType = quickType(cardType)
+  const aiType = ['birthday', 'love', 'sorry', 'anniversary'].includes(cardType) ? cardType : 'birthday'
+  return (
+    <section id="card-reply" aria-label="Respond to this card" className="rc-respond">
+      {canReply && !done && (
+        <div className="rc-reply">
+          <h2>{sender ? `Tell ${sender} it arrived` : 'Tell them it arrived'}</h2>
+          <p>No sign-in needed. {sender || 'The sender'} will see it in My Cards.</p>
+          <div className="rc-choices">
+            {replyChoices(cardType).map(({ code, label }) => (
+              <button key={code} type="button" aria-pressed={choice === code} disabled={sending}
+                onClick={() => { if (!choice) trackCard('reply_started', fields); setChoice(code) }}>{label}</button>
+            ))}
+          </div>
+          {choice && <button type="button" disabled={sending} onClick={reply} className="rc-send">{sending ? 'Sending…' : 'Send reply'}</button>}
+        </div>
+      )}
+      {notice && <p role="status" className="rc-notice">{done && <Check size={18} strokeWidth={3} aria-hidden />}{notice}</p>}
+
+      <div className="rc-make">
+        <Link prefetch={false} href={`/quick/?mode=reply&occasion=${returnType}`} onClick={() => startCard('reply')}>
+          <span className="rc-mini"><LiveCard id="reply" cardType={returnType} recipientName={sender} still /></span>
+          <strong>{sender ? `Make one for ${sender}` : 'Make one back'}</strong>
+          <span>{returnType === 'thankyou' ? 'A thank-you card, free' : 'A reply card, free'}</span>
         </Link>
-        <a
-          href={`/${cardType}/edit/${editedCardId}/`}
-          className="inline-flex items-center justify-center rounded-full px-6 py-2.5 text-sm font-medium underline-offset-4 transition-colors duration-300 hover:underline"
-          style={{ color: theme.textColor }}
-        >
-          Customize this card
-        </a>
+        <Link prefetch={false} href={`/quick/?mode=remix&occasion=${remixType}`} onClick={() => startCard('remix')}>
+          <span className="rc-mini"><LiveCard id="remix" cardType={remixType} still /></span>
+          <strong>Make one for someone else</strong>
+          <span>{cardType === 'birthday' ? 'A birthday card, free' : 'Free, no sign-in'}</span>
+        </Link>
       </div>
-    </>
+      <Link prefetch={false} href={`/${aiType}/?format=interactive#card-maker`} className="rc-ai"
+        onClick={() => { trackSource(editedCardId); void recordUserAction(originalCardId, 'recipient_create_click').catch(() => {}) }}>Or design one with AI</Link>
+    </section>
   )
 }

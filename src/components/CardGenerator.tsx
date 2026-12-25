@@ -1,30 +1,44 @@
 'use client'
 import React, { useState, useEffect, useRef } from 'react'
-import { useRouter, useSearchParams } from 'next/navigation'
+import { useSearchParams } from 'next/navigation'
 import { Button } from "@/components/ui/button"
 import { WarmButton } from "@/components/ui/warm-button"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { Select, SelectTrigger, SelectValue, SelectContent, SelectItem } from "@/components/ui/select"
-import { Slider } from "@/components/ui/slider"
 import { Textarea } from "@/components/ui/textarea"
 import { Alert, AlertDescription } from "@/components/ui/alert"
+import Link from 'next/link'
 import { ImageViewer } from '@/components/ImageViewer'
+import CardShare from './CardShare'
+import InteractiveCard from './InteractiveCard'
+import { quickType } from '@/lib/quick-card'
+import WordingOptions from './WordingOptions'
+import { trackCard } from '@/lib/card-events'
+import { feelingOptions, feelings, isApology, occasionGroup, personalQuestion, starters } from '@/lib/card-intent'
 import { cn } from '@/lib/utils'
-import { CardType, CardConfig, CARD_SIZES } from '@/lib/card-config'
+import { CardType, CardConfig } from '@/lib/card-config'
 import { useSession, signIn } from "next-auth/react"
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog"
-import { Loader2, Crown, AlertCircle, ChevronRight, Check, Sparkles, Wand2, ChevronDown } from 'lucide-react'
+import { Loader2, Crown, AlertCircle, ArrowRight, ChevronRight, Check, Sparkles, Wand2, ChevronDown, Maximize2 } from 'lucide-react'
 import { useCardGeneration } from '@/hooks/useCardGeneration'
 import { Paywall } from '@/components/paywall/Paywall'
 import { QuotaMeter } from '@/components/paywall/QuotaMeter'
 import { useQuota } from '@/hooks/useQuota'
+import { getCardCost } from '@/lib/pricing/quota'
 import { modelConfigs, type ModelConfig } from '@/lib/model-config'
+import { GeneratorSample } from '@/components/InteractiveSample'
+import { sampleForOccasion } from '@/lib/interactive-samples'
 import type { PaywallIntent } from '@/lib/pricing/paywall'
 import { stylePresets, getPresetsForFormat, type OutputFormat } from '@/lib/style-presets'
-import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/tabs"
-import { Switch } from "@/components/ui/switch"
-import { Popover, PopoverTrigger, PopoverContent } from "@/components/ui/popover"
+import LiveCard from '@/components/live-card/LiveCard'
+import { ChipChoice, Swatch, chipClass, type Choice } from '@/components/generator/ChipChoice'
+import { FormatPicker } from '@/components/generator/FormatPicker'
+import { CardMaking, playHint } from '@/components/generator/CardMaking'
+import { CardReveal } from '@/components/generator/CardReveal'
+import { buildLiveCard, stageColor, type LivePalette } from '@/lib/live-card'
+import { readStudioDraft } from '@/lib/studio-draft'
+import '@/components/generator/studio.css'
 import { getSeoCardTypeLabel } from '@/lib/seo'
 import {
   PENDING_CARD_GENERATION_STORAGE_KEY,
@@ -32,141 +46,24 @@ import {
   parsePendingCardGeneration,
 } from '@/lib/pending-card-generation'
 
-const MagicalCardCreation = ({ format }: { format?: OutputFormat }) => {
-  const [loadingText, setLoadingText] = useState("Weaving your magical words...");
-  const [progress, setProgress] = useState(0);
-  
-  // Progress simulation
-  // Resume the saved generation attempt after authentication restores session state.
-  // eslint-disable-next-line react-hooks/exhaustive-deps
-  useEffect(() => {
-    const timer = setInterval(() => {
-      setProgress(old => {
-        if (old >= 95) return 95;
-        // Slow down as we get closer to 100
-        const increment = Math.max(0.5, (100 - old) / 20);
-        return old + increment;
-      });
-    }, 200);
-    return () => clearInterval(timer);
-  }, []);
-  
-  // Text rotation
-  useEffect(() => {
-    const messages = [
-      "Reading the personal details...",
-      "Finding the emotional hook...",
-      "Balancing the layout...",
-      "Choosing the palette...",
-      "Preparing the preview...",
-      "Almost ready...",
-    ];
-    let i = 0;
-    const interval = setInterval(() => {
-      i = (i + 1) % messages.length;
-      setLoadingText(messages[i]);
-    }, 2500);
-    return () => clearInterval(interval);
-  }, []);
+/** The two colours that say most about a palette. */
+const swatchOf = (palette: LivePalette): [string, string] => [palette.bg, palette.base === palette.bg ? palette.accents[0] : palette.base]
 
-  return (
-    <div className="w-full h-full relative overflow-hidden bg-gradient-to-br from-warm-cream via-pink-50 to-purple-50 flex items-center justify-center">
-      {/* Background Blobs */}
-      <div className="absolute top-1/4 left-1/4 w-[500px] h-[500px] bg-pink-200/40 rounded-full blur-[100px] animate-blob mix-blend-multiply"></div>
-      <div className="absolute top-1/3 right-1/4 w-[400px] h-[400px] bg-purple-200/40 rounded-full blur-[100px] animate-blob animation-delay-2000 mix-blend-multiply"></div>
-      
-      {/* Central Content */}
-      <div className="relative z-10 flex flex-col items-center">
-         {/* Card Container */}
-         <div className="relative w-48 h-64 bg-white/60 backdrop-blur-md rounded-2xl border border-white/60 shadow-[0_0_50px_10px_rgba(255,192,203,0.3)] overflow-hidden animate-float-dreamy">
-            
-            {/* Shimmer Effect */}
-            <div className="absolute inset-0 bg-gradient-to-tr from-transparent via-white/40 to-transparent w-[200%] h-full animate-shimmer-slide"></div>
-            
-            {/* Progress Circular Indicator */}
-            <div className="absolute inset-0 flex items-center justify-center">
-               <div className="relative">
-                  {/* Outer Ring */}
-                  <svg className="w-24 h-24 transform -rotate-90">
-                     <circle cx="48" cy="48" r="40" stroke="rgba(255, 182, 193, 0.2)" strokeWidth="4" fill="transparent" />
-                     <circle 
-                        cx="48" cy="48" r="40" 
-                        stroke="url(#gradient)" 
-                        strokeWidth="4" 
-                        fill="transparent" 
-                        strokeDasharray="251.2" 
-                        strokeDashoffset={251.2 * (1 - progress / 100)} 
-                        strokeLinecap="round"
-                        className="transition-all duration-300 ease-out"
-                     />
-                     <defs>
-                        <linearGradient id="gradient" x1="0%" y1="0%" x2="100%" y2="0%">
-                           <stop offset="0%" stopColor="#FF6B6B" />
-                           <stop offset="100%" stopColor="#FFB4A8" />
-                        </linearGradient>
-                     </defs>
-                  </svg>
-                  
-                  {/* Center Icon */}
-                  <div className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2">
-                     <div className="w-16 h-16 rounded-full bg-white/80 flex items-center justify-center shadow-lg animate-pulse-soft">
-                        <Sparkles className="w-8 h-8 text-warm-coral animate-spin-slow-reverse" />
-                     </div>
-                  </div>
-               </div>
-            </div>
-
-            {/* Bottom Decor */}
-            <div className="absolute bottom-0 left-0 right-0 h-1/3 bg-gradient-to-t from-pink-100/50 to-transparent"></div>
-         </div>
-
-         {/* Loading Text */}
-         <div className="mt-8 text-center space-y-2">
-            <h3 className="text-xl font-caveat font-bold text-gray-800 animate-fade-in">{loadingText}</h3>
-            {format === 'image' && <p className="text-sm text-gray-600">Your image may take a few minutes. Keep this page open for the result.</p>}
-            <div className="flex items-center justify-center gap-1">
-               <span className="w-2 h-2 bg-warm-coral rounded-full animate-bounce delay-0"></span>
-               <span className="w-2 h-2 bg-warm-coral rounded-full animate-bounce delay-150"></span>
-               <span className="w-2 h-2 bg-warm-coral rounded-full animate-bounce delay-300"></span>
-            </div>
-         </div>
-      </div>
-
-      <style jsx>{`
-        @keyframes blob { 0% { transform: translate(0px, 0px) scale(1); } 33% { transform: translate(30px, -50px) scale(1.1); } 66% { transform: translate(-20px, 20px) scale(0.9); } 100% { transform: translate(0px, 0px) scale(1); } }
-        @keyframes float-dreamy { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-10px); } }
-        @keyframes shimmer-slide { 0% { transform: translateX(-150%) skewX(-15deg); } 100% { transform: translateX(150%) skewX(-15deg); } }
-        @keyframes pulse-soft { 0%, 100% { transform: translate(-50%, -50%) scale(1); } 50% { transform: translate(-50%, -50%) scale(1.05); } }
-        @keyframes spin-slow-reverse { from { transform: rotate(360deg); } to { transform: rotate(0deg); } }
-      `}</style>
-    </div>
-  )
-}
-
-const AgeSelector = ({ age, setAge }: { age: number | null, setAge: (age: number | null) => void }) => {
-  const handleSliderChange = (value: number[]) => { setAge(value[0] || null) }
-  const handleInputChange = (e: React.ChangeEvent<HTMLInputElement>) => {
-    const value = e.target.value === '' ? null : parseInt(e.target.value)
-    if (value === null || (!isNaN(value) && value >= 0 && value <= 120)) { setAge(value) }
-  }
-  return (
-    <div className="space-y-4 pt-2">
-      <div className="flex items-center space-x-6">
-        <Slider id="age-slider" min={0} max={120} step={1} value={[age || 0]} onValueChange={handleSliderChange} className="flex-grow custom-slider" />
-        <div className="bg-pink-50 border border-pink-100 rounded-xl px-3 py-2 w-20 text-center font-bold text-gray-700">{age || 0}</div>
-      </div>
-      <div className="flex justify-between text-xs text-gray-400 font-medium px-1"><span>Newborn</span><span>Adult</span><span>Elderly</span></div>
-    </div>
-  )
-}
+const STEPS = [
+  { tab: 'Who', title: 'Who is it for?', description: 'Start with their name and watch the card come to life.' },
+  { tab: 'Words', title: 'What do you want to say?', description: 'One true detail beats ten nice adjectives. Skip anything you’d rather keep to yourself.' },
+  { tab: 'Format', title: 'How should it open?', description: 'Your card stays off the gallery unless you publish it in the editor.' },
+]
 
 const pickDefaultModelForFormat = (fmt: OutputFormat): ModelConfig => {
+  if (fmt === 'html') return modelConfigs.find(m => m.id === 'Free_HTML') || modelConfigs[0]
   if (fmt === 'video') return modelConfigs.find(m => m.format === 'video' && m.tier === 'Premium' && m.id.includes('Fast')) || modelConfigs[0]
   if (fmt === 'image') return modelConfigs.find(m => m.format === 'image' && m.tier === 'Free') || modelConfigs[0]
   return modelConfigs.find(m => m.format === 'svg' && m.tier === 'Free') || modelConfigs[0]
 }
 
 const getTierOptionsForFormat = (fmt: OutputFormat) => {
+  if (fmt === 'html') return { base: pickDefaultModelForFormat('html'), pro: undefined }
   if (fmt === 'svg') return { base: modelConfigs.find(m => m.id === 'Free_SVG') || pickDefaultModelForFormat('svg'), pro: undefined }
   if (fmt === 'image') return { base: modelConfigs.find(m => m.id === 'Free_Image') || pickDefaultModelForFormat('image'), pro: modelConfigs.find(m => m.id === 'Premium_Image') }
   return { base: modelConfigs.find(m => m.id === 'Premium_Video_Fast') || pickDefaultModelForFormat('video'), pro: undefined }
@@ -191,7 +88,7 @@ const CustomSelect = ({ value, onValueChange, placeholder, options, customValue,
     <div className="relative">
       {!isCustom ? (
         <Select value={value} onValueChange={(val) => { if (val === "custom") setIsCustom(true); else onValueChange(val); }} required={required && !isCustom}>
-          <SelectTrigger className="w-full h-12 bg-white/50 border-pink-100/50 backdrop-blur-sm focus:ring-primary/20"><SelectValue placeholder={placeholder} /></SelectTrigger>
+          <SelectTrigger className="h-12 w-full bg-white"><SelectValue placeholder={placeholder} /></SelectTrigger>
           <SelectContent>
             <SelectItem value="custom" className="text-primary font-medium">✨ Custom {label}</SelectItem>
             {options.map((option: string) => (<SelectItem key={option} value={option}>{option}</SelectItem>))}
@@ -209,14 +106,10 @@ const CustomSelect = ({ value, onValueChange, placeholder, options, customValue,
 
 export default function CardGenerator({
   wishCardType,
-  initialCardId,
-  initialImgUrl,
   cardConfig,
   headingLevel = 'h1',
 }: {
   wishCardType: CardType,
-  initialCardId: string,
-  initialImgUrl: string,
   cardConfig: CardConfig
   headingLevel?: 'h1' | 'h2'
 }) {
@@ -225,15 +118,20 @@ export default function CardGenerator({
   const searchParamString = searchParams.toString()
   const [currentCardType, setCurrentCardType] = useState<CardType>(wishCardType)
   const [formData, setFormData] = useState<Record<string, any>>({})
-  const imageCount = 1
-  const router = useRouter()
-  const sampleCard = `/card/goodluck.svg`
-  const [submited, setSubmited] = useState(false)
+  const [finishedType, setFinishedType] = useState('')
+  const started = useRef(false)
+  const result = useRef<HTMLDivElement>(null)
   const [customValues, setCustomValues] = useState<Record<string, string>>({})
   const [selectedSize, setSelectedSize] = useState('portrait')
   const defaultSelectedModel = modelConfigs.find(m => m.id === 'Free_SVG') || modelConfigs[0]
   const [selectedModel, setSelectedModel] = useState<ModelConfig>(defaultSelectedModel)
   const [selectedFormat, setSelectedFormat] = useState<OutputFormat>(defaultSelectedModel.format)
+  const appliedSampleFormat = useRef(false)
+  useEffect(() => {
+    if (appliedSampleFormat.current) return
+    appliedSampleFormat.current = true
+    if (new URLSearchParams(searchParamString).get('format') === 'interactive') setSelectedFormat('html')
+  }, [searchParamString])
   const [selectedStyleId, setSelectedStyleId] = useState<string | null>(null)
   const [selectedTier, setSelectedTier] = useState<'base' | 'pro'>('base')
   const [styleDialogOpen, setStyleDialogOpen] = useState(false)
@@ -247,22 +145,16 @@ export default function CardGenerator({
   // Pack credits buy the same capabilities a subscription does, so the gates ask
   // about paid access rather than about a subscription.
   const isPremiumUser = !!quota?.hasPaidAccess
-  const [isPrivateCard, setIsPrivateCard] = useState(false)
   const [errorToast, setErrorToast] = useState<{title: string; message: string; type: 'error' | 'warning' | 'info'} | null>(null);
   const hasResumedPendingGenerationRef = useRef(false)
   const [showAdvancedOptions, setShowAdvancedOptions] = useState(false)
-  const [showMobilePreview, setShowMobilePreview] = useState(false)
+  const [previewOpen, setPreviewOpen] = useState(false)
   const [showMobileActionBar, setShowMobileActionBar] = useState(true)
   const generatorRootRef = useRef<HTMLDivElement>(null)
   
   // Wizard State
   const [currentStep, setCurrentStep] = useState(1);
-  const TOTAL_STEPS = 3;
-  const STEP_LABELS = [
-    { title: 'Recipient & occasion', description: 'Start with who this card is for and what moment you are sending.' },
-    { title: 'Message & personal touch', description: 'Add the feeling, then one memory, trait, or motif that makes it specific.' },
-    { title: 'Format, style & sharing', description: 'Choose output settings, reference image, and gallery visibility.' },
-  ];
+  const TOTAL_STEPS = STEPS.length;
 
   const {
     generateCards,
@@ -271,17 +163,20 @@ export default function CardGenerator({
     error: generationError,
     showAuthDialog,
     setShowAuthDialog,
-    imageRefs,
-    initializeImageStates
   } = useCardGeneration()
 
   const error = generationError || null;
   const isLoading = globalLoading;
 
   const cardTypeOptions = React.useMemo(() => {
-    const defaults = ['birthday','anniversary','valentine','sorry','thank-you','congratulations','love','get-well','graduation','wedding','holiday','baby'];
-    const withCurrent = [wishCardType, ...defaults].filter(Boolean) as string[];
-    return Array.from(new Set(withCurrent));
+    const defaults = ['birthday','love','sorry','thank-you','anniversary','congratulations','get-well','graduation','valentine','wedding','holiday','baby'];
+    const key = (type: string) => type.replace(/-/g, '')
+    const types = [wishCardType, ...defaults.filter(type => key(type) !== key(wishCardType))]
+    return types.map((type): Choice => ({
+      value: type,
+      label: getSeoCardTypeLabel(type).replace(/-/g, ' '),
+      swatch: swatchOf(buildLiveCard({ cardType: type }).palette),
+    }));
   }, [wishCardType]);
 
   const normalizedRelationship = React.useMemo(() => {
@@ -318,13 +213,12 @@ export default function CardGenerator({
     const initialFormData: Record<string, any> = {};
     cardConfig.fields.forEach(field => {
       if (field.type === 'select' && !field.optional && field.defaultValue) {
-        initialFormData[field.name] = field.defaultValue;
+        // Several generators default to "Myself"; nearly every card is for someone else.
+        initialFormData[field.name] = field.defaultValue === 'Myself' && field.options?.includes('Friend') ? 'Friend' : field.defaultValue;
       }
     });
-    setFormData({ ...initialFormData, ...prefilledValues });
-    const defaultImgUrl = cardConfig.isSystem ? `https://store.celeprime.com/${wishCardType}.svg` : sampleCard;
-    initializeImageStates(imageCount, defaultImgUrl);
-  }, [wishCardType, cardConfig, sampleCard, imageCount, initializeImageStates, prefilledValues]);
+    setFormData({ ...initialFormData, ...readStudioDraft(), ...prefilledValues });
+  }, [wishCardType, cardConfig, prefilledValues]);
 
   useEffect(() => {
     if (!selectedFormat) return;
@@ -336,19 +230,12 @@ export default function CardGenerator({
     }
     const nextModel = selectedTier === 'pro' && tiers.pro ? tiers.pro : tiers.base;
     setSelectedModel(nextModel);
-    if (selectedFormat === 'svg') setSelectedStyleId(null);
+    if (selectedFormat === 'svg' || selectedFormat === 'html') setSelectedStyleId(null);
     else if (selectedStyleId) {
       const style = stylePresets.find(s => s.id === selectedStyleId);
       if (style && !style.formats.includes(selectedFormat)) setSelectedStyleId(null);
     }
   }, [selectedFormat, selectedStyleId, selectedTier]);
-
-  useEffect(() => {
-    const previewUrl = imageStates[0]?.url
-    if (globalLoading || (previewUrl && previewUrl !== initialImgUrl)) {
-      setShowMobilePreview(true)
-    }
-  }, [globalLoading, imageStates, initialImgUrl]);
 
   useEffect(() => {
     const node = generatorRootRef.current
@@ -360,7 +247,7 @@ export default function CardGenerator({
     )
     observer.observe(node)
     return () => observer.disconnect()
-  }, [])
+  }, [isLoading, finishedType])
 
   const handleInputChange = (name: string, value: any) => {
     setFormData(prev => ({ ...prev, [name]: value }))
@@ -432,26 +319,43 @@ export default function CardGenerator({
       });
   };
 
+  const pendingOptions = useRef<Parameters<typeof generateCards>[0] | null>(null);
+  const generationInFlight = useRef(false);
   const runGeneration = React.useCallback(async (options: Parameters<typeof generateCards>[0]) => {
+    if (generationInFlight.current) return;
+    generationInFlight.current = true;
+    setErrorToast(null);
     try {
-      const result = await generateCards(options);
-      if (result.success) {
-        setSubmited(true);
-        // A generation just spent cards; the meter should say so immediately.
-        void refreshQuota();
+      const balance = await refreshQuota();
+      if (!balance) {
+        setErrorToast({ title: 'Could not check your cards', message: 'Please try again.', type: 'error' });
+        return;
       }
-      else if (result.error === 'rate_limit') {
-        void refreshQuota();
+      const cost = getCardCost(options.outputFormat || 'svg');
+      if (!balance.unlimited && Math.max(balance.packRemaining, balance.trialRemaining || 0, balance.adRemaining || 0) < cost) {
+        pendingOptions.current = options;
         setPaywallIntent('daily_limit');
         setIsPaywallOpen(true);
+        return;
       }
-      else if (result.error === 'premium_required') {
+      setFinishedType('')
+      const result = await generateCards(options);
+      if (result.success) {
+        pendingOptions.current = null;
+        setFinishedType(options.cardType);
+      } else if (result.error === 'rate_limit') {
+        pendingOptions.current = options;
+        setPaywallIntent('daily_limit');
+        setIsPaywallOpen(true);
+      } else if (result.error === 'premium_required') {
         setPaywallIntent(selectedFormat === 'video' ? 'video' : 'premium_style');
         setIsPaywallOpen(true);
-      }
-      else setErrorToast({ title: 'Generation Failed', message: result.error || 'Error generating card', type: 'error' });
+      } else setErrorToast({ title: 'Your card isn’t ready', message: result.error || 'Your details are saved. Please try again.', type: 'error' });
+      await refreshQuota();
     } catch {
       setErrorToast({ title: 'System Error', message: 'Something went wrong', type: 'error' });
+    } finally {
+      generationInFlight.current = false;
     }
   }, [generateCards, refreshQuota, selectedFormat]);
 
@@ -468,7 +372,7 @@ export default function CardGenerator({
         selectedStyleId,
         selectedTier,
         uploadedRefUrls: [...uploadedRefUrls],
-        isPrivateCard,
+        isPrivateCard: true,
         currentStep,
       });
       try {
@@ -498,7 +402,7 @@ export default function CardGenerator({
       cardType: currentCardType,
       size: selectedSize,
       modelId: selectedModel.id,
-      formData: { ...formData, isPublic: !isPrivateCard },
+      formData: { ...formData, isPublic: false },
       imageCount: 1, // Force 1 for simplicity in wizard
       referenceImageUrls: selectedFormat === 'image' ? uploadedRefUrls : [],
       styleId: selectedFormat === 'image' ? (selectedStyleId || undefined) : undefined,
@@ -511,7 +415,6 @@ export default function CardGenerator({
     currentCardType,
     customValues,
     formData,
-    isPrivateCard,
     isPremiumUser,
     runGeneration,
     selectedFormat,
@@ -558,7 +461,6 @@ export default function CardGenerator({
       setSelectedStyleId(pendingGeneration.selectedStyleId)
       setSelectedTier(pendingGeneration.selectedTier)
       setUploadedRefUrls(pendingGeneration.uploadedRefUrls)
-      setIsPrivateCard(pendingGeneration.isPrivateCard)
       setCurrentStep(pendingGeneration.currentStep)
       setShowAuthDialog(false)
 
@@ -575,7 +477,7 @@ export default function CardGenerator({
         modelId: pendingGeneration.selectedModelId,
         formData: {
           ...pendingGeneration.formData,
-          isPublic: !pendingGeneration.isPrivateCard,
+          isPublic: false,
         },
         imageCount: 1,
         referenceImageUrls: pendingGeneration.selectedFormat === 'image'
@@ -616,7 +518,7 @@ export default function CardGenerator({
               value={formData[field.name] || ''}
               onChange={(e) => handleInputChange(field.name, e.target.value)}
               placeholder={field.placeholder}
-              className="text-base h-12 bg-white/50 border-pink-100/50 backdrop-blur-sm focus:ring-primary/20"
+              className="h-12 bg-white text-base"
               required={isRequired}
             />
           );
@@ -628,7 +530,7 @@ export default function CardGenerator({
               onChange={(e) => handleInputChange(field.name, e.target.value)}
               placeholder={field.placeholder}
               rows={3}
-              className="resize-none text-base bg-white/50 border-pink-100/50 backdrop-blur-sm focus:ring-primary/20 min-h-[100px]"
+              className="min-h-[100px] resize-none bg-white text-base"
               required={isRequired}
             />
           );
@@ -646,7 +548,17 @@ export default function CardGenerator({
             />
           );
         case 'age':
-          return <AgeSelector age={formData[field.name] || null} setAge={(value) => handleInputChange(field.name, value || '')} />;
+          return (
+            <Input
+              id={field.name}
+              inputMode="numeric"
+              maxLength={3}
+              value={formData[field.name] || ''}
+              onChange={(e) => handleInputChange(field.name, e.target.value.replace(/\D/g, ''))}
+              placeholder={field.name === 'yearsTogether' ? '12' : '30'}
+              className="h-12 w-28 bg-white text-base"
+            />
+          );
         default: return null;
       }
     })();
@@ -659,58 +571,115 @@ export default function CardGenerator({
     );
   }
 
+  const writingMode = formData.writingMode || 'write'
+  const exact = writingMode === 'exact'
+  const eventFields = { occasion: occasionGroup(currentCardType), entry: 'generator' } as const
   const nextStep = () => {
     const missingFields = getMissingFieldsForStep();
     if (missingFields.length > 0) {
       setErrorToast({
         title: 'Missing details',
-        message: `Add ${missingFields.map((field) => field.label).join(', ')} before continuing.`,
+        message: `Add ${missingFields.map((field) => field.name === 'recipientName' ? 'their name' : 'who they are to you').join(' and ')} before continuing.`,
         type: 'warning'
       });
       return;
     }
 
+    if (currentStep === 1 && !currentCardType.trim()) {
+      setErrorToast({ title: 'What’s the occasion', message: 'Pick one or type your own before continuing.', type: 'warning' })
+      return
+    }
+    if (currentStep === 1) trackCard('occasion_selected', eventFields)
+    if (currentStep === 2) {
+      if ((exact || writingMode === 'polish') && !formData.message?.trim()) {
+        setErrorToast({ title: 'Add your words', message: 'Paste your message or choose Write it for me.', type: 'warning' })
+        return
+      }
+      if ((formData.message?.length || 0) > 3000) {
+        setErrorToast({ title: 'Long letter', message: 'Please shorten your message to 3,000 characters.', type: 'warning' })
+        return
+      }
+      if (formData.sharedMemory?.trim() || formData.insideJokeOrMotif?.trim()) trackCard('personal_detail_added', eventFields)
+    }
     setErrorToast(null);
     setCurrentStep(prev => Math.min(prev + 1, TOTAL_STEPS));
+    generatorRootRef.current?.scrollIntoView({ block: 'start' })
   };
-  const prevStep = () => setCurrentStep(prev => Math.max(prev - 1, 1));
+  const prevStep = () => {
+    setErrorToast(null)
+    setCurrentStep(prev => Math.max(prev - 1, 1))
+    generatorRootRef.current?.scrollIntoView({ block: 'start' })
+  }
 
   const seoCardLabel = getSeoCardTypeLabel(currentCardType)
+  const interactiveSample = sampleForOccasion(currentCardType)
+  const chooseInteractiveSample = () => {
+    setSelectedFormat('html')
+    setSelectedTier('base')
+    generatorRootRef.current?.scrollIntoView({ behavior: 'auto', block: 'start' })
+  }
   const qualityOptions = getTierOptionsForFormat(selectedFormat)
   const generatorTitle = currentCardType === 'birthday'
     ? 'Birthday Card Maker'
     : `${seoCardLabel} Card Maker`
   const HeadingTag = headingLevel === 'h2' ? 'h2' : 'h1'
+  const recipientName = (formData.recipientName || '').toString().trim()
   const finalActionLabel = isLoading
     ? 'Generating card...'
-    : selectedFormat === 'image' && isRefUploading ? 'Uploading photo...' : 'Generate card'
-  const hasGeneratedPreview = Boolean(imageStates[0]?.url) && imageStates[0]?.url !== initialImgUrl
-  const shouldRenderPreview = showMobilePreview || hasGeneratedPreview || Boolean(imageStates[0]?.isLoading)
-  const currentStepMeta = STEP_LABELS[currentStep - 1]
+    : selectedFormat === 'image' && isRefUploading ? 'Uploading photo...' : recipientName && recipientName.length <= 9 ? `Make ${recipientName}’s card` : 'Make the card'
+  const completedCard = finishedType && imageStates[0]?.id && imageStates[0].url ? imageStates[0] : null
+  useEffect(() => {
+    if (isLoading) result.current?.scrollIntoView({ block: 'start' })
+    if (!completedCard) return
+    result.current?.scrollIntoView({ block: 'start' })
+    trackCard('result_viewed', { entry: 'generator', cardId: completedCard.id, format: completedCard.format })
+  }, [completedCard, isLoading])
+  const currentStepMeta = STEPS[currentStep - 1]
+  const liveCard = {
+    cardType: currentCardType, recipientName: formData.recipientName, signed: formData.signed, message: formData.message,
+    sharedMemory: formData.sharedMemory, goal: formData.goal, age: formData.age, yearsTogether: formData.yearsTogether,
+  }
+  const sketch = buildLiveCard(liveCard)
 
-  const renderRecipientFields = () => (
-    <div className="space-y-6 animate-in slide-in-from-right-4 duration-300">
-      <div className="space-y-3">
-        <Label className="text-lg font-bold text-[#202A3D]">Card occasion</Label>
-        <CustomSelect
-          value={currentCardType}
-          onValueChange={(val: string) => setCurrentCardType(val as CardType)}
-          customValue={customValues['cardType'] || ''}
-          onCustomValueChange={(val: string) => setCustomValues(prev=>({...prev, cardType: val}))}
-          options={cardTypeOptions}
-          placeholder="Select occasion"
-          label="Occasion"
-        />
+  const renderRecipientFields = () => {
+    const allFields = [...cardConfig.fields, ...(cardConfig.advancedFields || [])]
+    const find = (name: string) => allFields.find(field => field.name === name)
+    const nameField = find('recipientName')
+    const relationshipFields = ['to', 'relationship'].map(find).filter((field): field is NonNullable<typeof field> => !!field)
+    const countField = currentCardType === 'anniversary' ? find('yearsTogether') : currentCardType === 'birthday' ? find('age') : undefined
+    return (
+      <div className="space-y-7">
+        {(nameField || countField) && <div className="flex flex-wrap items-end gap-4">
+          {nameField && <div className="min-w-[200px] flex-1">
+            <Label htmlFor="recipientName" className="text-sm font-semibold text-[#202A3D]">Their name</Label>
+            <Input id="recipientName" value={formData.recipientName || ''} autoComplete="off" maxLength={200} required={!nameField.optional}
+              onChange={event => handleInputChange('recipientName', event.target.value)}
+              placeholder={currentCardType === 'anniversary' ? 'Ana & Leo' : 'Maya, Mum, bestie…'}
+              className="mt-2.5 h-14 rounded-xl bg-white font-serif text-xl text-[#202A3D] placeholder:font-normal placeholder:text-[#8A7F88]" />
+          </div>}
+          {countField && <div>
+            <Label htmlFor={countField.name} className="text-sm font-semibold text-[#202A3D]">{countField.name === 'age' ? 'Turning' : 'Years together'} <span className="font-normal text-[#6B7280]">(optional)</span></Label>
+            <Input id={countField.name} inputMode="numeric" maxLength={3} value={formData[countField.name] || ''}
+              onChange={event => handleInputChange(countField.name, event.target.value.replace(/\D/g, ''))}
+              placeholder={countField.name === 'age' ? '30' : '12'} className="mt-2.5 h-14 w-28 rounded-xl bg-white font-serif text-xl" />
+          </div>}
+        </div>}
+        {relationshipFields.map(field => field.options?.length
+          ? <ChipChoice key={field.name} label="They’re my…" value={formData[field.name] || ''} customPlaceholder="e.g. neighbour, coach, godmother"
+              options={[...field.options.filter(option => !['Myself', 'Other'].includes(option)), ...field.options.filter(option => option === 'Myself')].map(option => ({ value: option, label: option }))}
+              onChange={value => handleInputChange(field.name, value)} />
+          : renderField(field))}
+        <ChipChoice label="The occasion" value={currentCardType} visible={6} options={cardTypeOptions} customPlaceholder="e.g. retirement, new home"
+          onChange={value => {
+            setCurrentCardType(value as CardType)
+            handleInputChange('goal', '')
+          }} />
+        <Link href={`/quick/?occasion=${quickType(currentCardType)}`} className="inline-block text-sm font-medium text-primary underline underline-offset-4">
+          In a hurry? Make a free card without signing in
+        </Link>
       </div>
-
-      <div className="grid gap-5">
-        {['to', 'relationship', 'recipientName', 'age'].map(fieldName => {
-          const field = cardConfig.fields.find(f => f.name === fieldName);
-          return field ? renderField(field) : null;
-        })}
-      </div>
-    </div>
-  )
+    )
+  }
 
   const renderPersonalTouchFields = () => {
     const selectedTraits = normalizeChipValues(formData.recipientTraits);
@@ -723,18 +692,6 @@ export default function CardGenerator({
           <p className="mt-1 text-sm leading-6 text-[#6B7280]">
             A single memory, trait, or motif is enough.
           </p>
-        </div>
-
-        <div className="space-y-2">
-          <Label htmlFor="sharedMemory" className="font-medium text-[#202A3D]">Shared memory or recent moment</Label>
-          <Textarea
-            id="sharedMemory"
-            value={formData.sharedMemory || ''}
-            onChange={(e) => handleInputChange('sharedMemory', e.target.value)}
-            placeholder="e.g. our rainy coffee walk after the concert"
-            rows={2}
-            className="min-h-[76px] resize-none border-[#F1D6DF] bg-white text-base"
-          />
         </div>
 
         <div className="space-y-2">
@@ -811,68 +768,86 @@ export default function CardGenerator({
   }
 
   const renderMessageFields = () => (
-    <div className="space-y-6 animate-in slide-in-from-right-4 duration-300">
-      <div>
-        <h3 className="text-xl font-semibold text-[#202A3D]">Message and tone</h3>
-        <p className="mt-2 text-sm leading-6 text-[#6B7280]">
-          Write the feeling first, then add one human detail that makes the card specific.
-        </p>
+    <div className="space-y-7 text-[#202A3D]">
+      <fieldset>
+        <legend className="text-sm font-semibold">How do you want them to feel?</legend>
+        <div className="mt-2.5 flex flex-wrap gap-2">
+          {feelingOptions(currentCardType).map(goal => (
+            <button key={goal} type="button"
+              aria-pressed={formData.goal === goal} className={chipClass(formData.goal === goal)}
+              onClick={() => {
+                handleInputChange('goal', formData.goal === goal ? '' : goal)
+                if (formData.goal !== goal) trackCard('emotion_selected', { ...eventFields, goal })
+              }}>
+              <Swatch colors={swatchOf(buildLiveCard({ cardType: currentCardType, goal }).palette)} />{feelings[goal][0]}
+            </button>
+          ))}
+        </div>
+      </fieldset>
+      <div className="space-y-2">
+        <Label htmlFor="sharedMemory">{personalQuestion(currentCardType, formData.to || formData.relationship || '', formData.goal)}</Label>
+        <Textarea id="sharedMemory" value={formData.sharedMemory || ''} maxLength={800} rows={2}
+          onChange={event => handleInputChange('sharedMemory', event.target.value)}
+          placeholder={isApology(currentCardType) ? (formData.goal === 'repair' ? 'I’ll put my phone away when we talk.' : 'I kept interrupting when they needed me to listen.') :
+            formData.goal === 'miss' ? 'Our long walks home after school.' : 'They always steal half my fries.'}
+          className="min-h-20 resize-y bg-white text-base" />
       </div>
-
-      <div className="grid gap-5">
-        {['message', 'tone', 'language', 'signed'].map(fieldName => {
-          const field = cardConfig.fields.find(f => f.name === fieldName);
-          if (!field && fieldName === 'message') return (
-            <div key="message" className="space-y-2">
-              <Label className="font-medium text-[#202A3D]">Message</Label>
-              <Textarea
-                value={formData['message'] || ''}
-                onChange={e=>handleInputChange('message', e.target.value)}
-                placeholder="Describe what you want to say..."
-                className="min-h-[140px] resize-none border-[#F1D6DF] bg-white text-base"
-              />
-            </div>
-          );
-          if (!field && fieldName === 'signed') return (
-            <div key="signed" className="space-y-2">
-              <Label className="font-medium text-[#202A3D]">Signed (optional)</Label>
-              <Input
-                value={formData['signed'] || ''}
-                onChange={e=>handleInputChange('signed', e.target.value)}
-                placeholder="e.g. Your Bestie"
-                className="h-12 border-[#F1D6DF] bg-white"
-              />
-            </div>
-          )
-          return field ? renderField(field) : null;
-        })}
+      <div className="space-y-3">
+        <Label htmlFor="message">Your message</Label>
+        <div role="group" aria-label="Who writes the message" className="grid grid-cols-3 gap-1 rounded-xl bg-[#F8ECEE] p-1">
+          {([['write', 'Write it for me'], ['polish', 'Improve mine'], ['exact', 'Keep my words']] as const).map(([mode, label]) => (
+            <button key={mode} type="button" aria-pressed={writingMode === mode}
+              className={cn('min-h-11 rounded-lg px-2 text-sm font-semibold leading-tight transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40',
+                writingMode === mode ? 'bg-white text-[#202A3D] shadow-sm' : 'text-[#6B5560] hover:text-[#202A3D]')}
+              onClick={() => {
+                handleInputChange('writingMode', mode)
+                if (mode !== 'write') setSelectedFormat('html')
+              }}>{label}</button>
+          ))}
+        </div>
+        <Textarea id="message" aria-label="Card message" value={formData.message || ''} rows={3} maxLength={3000}
+          className="resize-y bg-white text-base" onChange={event => handleInputChange('message', event.target.value)}
+          placeholder={writingMode === 'write' ? 'Leave blank for AI, or write your own message' : 'Paste your own words here'} />
+        {exact ? <p className="text-sm text-slate-600">Your message stays as written. Interactive adds a separate surprise you can edit.</p> : session ?
+          <WordingOptions key={currentCardType + writingMode + formData.goal} context={{
+            part: 'message', cardType: currentCardType, relationship: formData.to || formData.relationship,
+            detail: formData.sharedMemory, goal: formData.goal, message: formData.message, language: formData.language,
+          }} onChoose={text => {
+            handleInputChange('message', text)
+            handleInputChange('writingMode', 'write')
+          }} /> :
+          <details>
+            <summary className="cursor-pointer text-sm font-medium text-primary">Try a starting line</summary>
+            {starters(currentCardType).map(text => <button key={text} type="button"
+              className="block w-full border-b py-3 text-left text-sm hover:text-primary"
+              onClick={() => handleInputChange('message', text)}>{text}</button>)}
+          </details>}
+        {writingMode === 'polish' && <p className="text-sm text-slate-600">AI will polish your draft while keeping your meaning. Review it before sharing.</p>}
       </div>
-
-      {renderPersonalTouchFields()}
+      <div className="space-y-2">
+        <Label htmlFor="signed">Signed (optional)</Label>
+        <Input id="signed" className="h-12 bg-white text-base" placeholder="Your name or nickname" maxLength={300} value={formData.signed || ''}
+          onChange={event => handleInputChange('signed', event.target.value)} />
+      </div>
+      <details>
+        <summary className="cursor-pointer py-2 font-medium text-primary">Add more details</summary>
+        <div className="mt-3 space-y-4">
+          {cardConfig.fields.filter(field => ['language', 'tone'].includes(field.name)).map(renderField)}
+          {renderPersonalTouchFields()}
+        </div>
+      </details>
     </div>
   )
 
   const renderFormatFields = () => (
-    <div className="space-y-6 animate-in slide-in-from-right-4 duration-300">
-      <div>
-        <h3 className="text-xl font-semibold text-[#202A3D]">Format, style, and sharing</h3>
-        <p className="mt-2 text-sm leading-6 text-[#6B7280]">
-          Choose output settings after the recipient, message, and personal hook are clear.
-        </p>
+    <div className="space-y-6">
+      <div className="space-y-3">
+        <FormatPicker value={selectedFormat} lockedToInteractive={writingMode !== 'write'} card={liveCard}
+          onChange={format => { setSelectedFormat(format); setSelectedTier('base') }} />
+        {writingMode !== 'write' && <p className="text-sm text-slate-600">This writing mode uses Interactive. Go back to change modes.</p>}
       </div>
 
-      <div className="space-y-3">
-        <Label className="text-lg font-bold text-[#202A3D]">Choose format</Label>
-        <Tabs value={selectedFormat} onValueChange={(v) => setSelectedFormat(v as OutputFormat)} className="w-full">
-          <TabsList className="grid h-14 w-full grid-cols-3 rounded-lg bg-[#FFF8F6] p-1">
-            <TabsTrigger value="svg" className="h-12 rounded-md data-[state=active]:bg-white data-[state=active]:shadow-sm">Animated</TabsTrigger>
-            <TabsTrigger value="image" className="h-12 rounded-md data-[state=active]:bg-white data-[state=active]:shadow-sm">Image</TabsTrigger>
-            <TabsTrigger value="video" className="h-12 rounded-md data-[state=active]:bg-white data-[state=active]:shadow-sm">Video</TabsTrigger>
-          </TabsList>
-        </Tabs>
-      </div>
-
-      <div className="space-y-3">
+      {qualityOptions.pro && <div className="space-y-3">
         <Label className="text-lg font-bold text-[#202A3D]">Quality tier</Label>
         <div className="grid gap-3">
           <button
@@ -889,7 +864,7 @@ export default function CardGenerator({
                   {qualityOptions.base.name}
                   {qualityOptions.base.tier === 'Premium' && <Crown className="ml-1 h-3.5 w-3.5 text-amber-500" />}
                 </div>
-                <div className="mt-1 text-sm text-[#6B7280]">{selectedFormat !== 'svg' ? qualityOptions.base.description : `${qualityOptions.base.time} · Faster first draft`}</div>
+                <div className="mt-1 text-sm text-[#6B7280]">{qualityOptions.base.description}</div>
               </div>
               {selectedTier === 'base' && <Check className="h-5 w-5 text-primary" />}
             </div>
@@ -919,9 +894,11 @@ export default function CardGenerator({
             </button>
           )}
         </div>
-      </div>
+      </div>}
 
-      <div className="overflow-hidden rounded-lg border border-[#F1D6DF] bg-[#FFF8F6]">
+      {selectedFormat === 'html' && <GeneratorSample sample={interactiveSample} onChoose={chooseInteractiveSample} />}
+
+      {selectedFormat !== 'html' && <div className="overflow-hidden rounded-lg border border-[#F1D6DF] bg-[#FFF8F6]">
         <button
           type="button"
           onClick={() => setShowAdvancedOptions((open) => !open)}
@@ -932,7 +909,7 @@ export default function CardGenerator({
               Optional controls
             </div>
             <div className="mt-1 text-base font-semibold text-[#202A3D]">
-              Style, reference image, and gallery visibility
+              {selectedFormat === 'image' ? 'Style and reference image' : 'Art direction'}
             </div>
             <p className="mt-1 text-sm text-[#6B7280]">
               Skip these for the fastest path.
@@ -962,12 +939,6 @@ export default function CardGenerator({
                 </div>
                 <ChevronRight className="text-[#6B7280]" />
               </button>
-            )}
-
-            {selectedFormat !== 'image' && (
-              <div className="rounded-lg border border-[#F1D6DF] bg-white px-4 py-3 text-sm text-[#6B7280]">
-                Visual style and reference image apply to Image drafts.
-              </div>
             )}
 
             {renderField({
@@ -1021,125 +992,103 @@ export default function CardGenerator({
               </div>
             )}
 
-            <div className="flex items-center justify-between rounded-lg border border-[#F1D6DF] bg-white p-4">
-              <div className="pr-4">
-                <div className="flex items-center gap-2 font-semibold text-[#202A3D]">
-                  Public gallery visibility
-                  {!isPremiumUser && <Crown size={14} className="text-amber-500" />}
-                </div>
-                <p className="mt-1 text-sm text-[#6B7280]">
-                  Public cards can appear in idea galleries. Premium members can keep drafts private.
-                </p>
-              </div>
-              <Switch
-                checked={!isPrivateCard}
-                onCheckedChange={(checked) => {
-                  if (checked || isPremiumUser) {
-                    setIsPrivateCard(!checked)
-                    return
-                  }
-                  setPaywallIntent('privacy')
-                  setIsPaywallOpen(true)
-                }}
-              />
-            </div>
           </div>
         )}
-      </div>
+      </div>}
     </div>
   )
 
-  const renderActionButtons = (mobile = false) => (
-    <div className={cn("flex items-center gap-3", mobile && "w-full")}>
-      <QuotaMeter
-        quota={quota}
-        className="mr-auto"
-        onUpgradeClick={() => {
-          setPaywallIntent('daily_limit')
-          setIsPaywallOpen(true)
-        }}
-      />
+  const renderActionButtons = () => (
+    <div className="flex flex-1 items-center gap-3">
       {currentStep > 1 && (
-        <WarmButton
-          variant="outline"
-          onClick={prevStep}
-          className={cn("flex-1", mobile && "h-12")}
-          disabled={isLoading}
-        >
-          Back
-        </WarmButton>
+        <WarmButton variant="secondary" onClick={prevStep} className="h-12 px-5" disabled={isLoading}>Back</WarmButton>
       )}
       {currentStep < TOTAL_STEPS ? (
-        <WarmButton
-          onClick={nextStep}
-          className={cn(currentStep > 1 ? "flex-[1.5]" : "flex-1", mobile && "h-12")}
-          disabled={isLoading}
-        >
-          Continue
-          <ChevronRight size={16} className="ml-2" />
+        <WarmButton onClick={nextStep} className="h-12 min-w-0 flex-1 px-4 text-base" disabled={isLoading}>
+          {currentStep === 1 ? 'Add your words' : 'Choose a format'}
+          <ArrowRight size={18} className="ml-2" />
         </WarmButton>
       ) : (
-        <WarmButton
-          onClick={handleGenerateCard}
-          className={cn("flex-[1.6] py-6 text-base shadow-warm hover:shadow-warm-lg", mobile && "h-12 py-0 text-sm")}
-          disabled={isLoading || (selectedFormat === 'image' && isRefUploading)}
-        >
-          {isLoading ? <Loader2 className="animate-spin mr-2" /> : <Sparkles className="mr-2" />}
+        <WarmButton onClick={handleGenerateCard} className="h-12 min-w-0 flex-1 px-4 text-base" disabled={isLoading || (selectedFormat === 'image' && isRefUploading)}>
+          {isLoading ? <Loader2 className="mr-2 animate-spin" /> : <Sparkles size={18} className="mr-2" />}
           {finalActionLabel}
         </WarmButton>
       )}
     </div>
   )
+  const quotaMeter = <QuotaMeter quota={quota} onUpgradeClick={() => {
+    setPaywallIntent('daily_limit')
+    setIsPaywallOpen(true)
+  }} />
 
   if (!cardConfig) return <div>Invalid card type</div>
 
+  if (isLoading || completedCard) return (
+    <div id="card-maker" ref={result} className="studio-stage scroll-mt-20 rounded-[26px] border border-[#F1D6DF] shadow-[0_30px_70px_-40px_rgba(32,42,61,.45)] [overflow:clip]"
+      style={{ '--stage': stageColor(sketch.palette) } as React.CSSProperties}>
+      {completedCard ? <div className="grid items-center gap-8 p-5 pb-48 sm:p-10 lg:grid-cols-[.9fr_1fr] lg:gap-14">
+        <div className="mx-auto w-full max-w-sm">
+          <CardReveal key={completedCard.id} recipientName={recipientName} colors={sketch.palette.accents}
+            celebrate={sketch.scene !== 'drafts' && sketch.scene !== 'mug'}>
+            {completedCard.format === 'html' ?
+              <InteractiveCard src={completedCard.url} content={completedCard.svgContent} title="Try your card" className="rounded-xl shadow-2xl max-sm:max-h-[65svh]" /> :
+              <div className="overflow-hidden rounded-xl bg-white shadow-2xl"><ImageViewer alt="Your finished card" cardId={completedCard.id} cardType={finishedType}
+                imgUrl={completedCard.url} isNewCard={false} svgContent={completedCard.svgContent} /></div>}
+          </CardReveal>
+        </div>
+        <div className="space-y-5">
+          <p className="font-hand text-2xl text-primary">{recipientName ? `For ${recipientName}` : 'All done'}</p>
+          <h2 className="!mt-1 font-serif text-4xl font-semibold leading-[1.05] text-[#202A3D] sm:text-5xl">Your card is ready.</h2>
+          <p className="max-w-md text-base leading-7 text-[#525B70]">{completedCard.format === 'html' ? 'Try the surprise, then send it or change the ending.' : 'Tap the card to see it full size, then send it.'}</p>
+          <div data-bottom-bar="shown" className="fixed inset-x-0 bottom-0 z-40 bg-white p-4 shadow-[0_-12px_30px_rgba(32,42,61,.12)] sm:static sm:max-w-md sm:rounded-2xl sm:border sm:border-[#F1D6DF] sm:shadow-none">
+            <CardShare key={completedCard.id} originalCardId={completedCard.id} cardType={finishedType} />
+          </div>
+          <div className="flex flex-wrap gap-x-6 gap-y-2">
+            <Link className="py-2 text-sm font-semibold text-primary underline underline-offset-4" href={`/${encodeURIComponent(finishedType)}/edit/${completedCard.id}/`}>
+              {completedCard.format === 'html' ? 'Edit message or surprise' : 'Edit or download'}
+            </Link>
+            <button type="button" className="py-2 text-sm font-semibold text-[#525B70] underline underline-offset-4" onClick={() => setFinishedType('')}>Make another</button>
+          </div>
+        </div>
+      </div> : <CardMaking card={liveCard} scene={sketch.scene} saved={!!imageStates[0]?.id} usualTime={selectedModel.time} />}
+    </div>
+  )
+
   return (
     <>
-      <div ref={generatorRootRef} className="bg-transparent pb-28 lg:pb-24">
-        <div className="mx-auto max-w-6xl overflow-hidden rounded-xl border border-[#F1D6DF] bg-white shadow-xl">
-          <div className="grid lg:grid-cols-[minmax(0,1.02fr)_minmax(340px,0.98fr)]">
-            <section className="p-5 sm:p-6 lg:p-8">
-              <div className="space-y-6">
-                <div className="space-y-4 border-b border-[#F1D6DF] pb-6">
-                  <div className="space-y-3">
-                    <div className="flex flex-wrap items-center gap-2 text-xs uppercase tracking-[0.18em] text-primary">
-                      <span className="rounded-full bg-primary/10 px-3 py-1 font-semibold">
-                        Step {currentStep} of {TOTAL_STEPS}
+      <div id="card-maker" ref={generatorRootRef} onFocusCapture={() => {
+        if (started.current) return
+        started.current = true
+        trackCard('generator_started', eventFields)
+      }} className="scroll-mt-20">
+        <div className="grid rounded-[26px] border border-[#F1D6DF] bg-white shadow-[0_30px_70px_-40px_rgba(32,42,61,.45)] [overflow:clip] lg:grid-cols-[minmax(0,1.08fr)_minmax(0,1fr)]">
+          <section className="flex min-w-0 flex-col">
+            <div className="flex-1 p-5 sm:p-8 lg:px-10 lg:pb-8 lg:pt-9">
+              <HeadingTag className="sr-only">{generatorTitle}</HeadingTag>
+              <ol className="grid grid-cols-3 gap-2" aria-label="Steps">
+                {STEPS.map((step, index) => {
+                  const number = index + 1
+                  const reached = number <= currentStep
+                  return <li key={step.tab}>
+                    <button type="button" disabled={number >= currentStep} aria-current={number === currentStep ? 'step' : undefined}
+                      onClick={() => { setErrorToast(null); setCurrentStep(number) }}
+                      className="group block w-full pb-1 text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40 focus-visible:ring-offset-4">
+                      <span className="block h-1 overflow-hidden rounded-full bg-[#F3E1E5]"><span className={cn('block h-full origin-left rounded-full bg-primary transition-transform duration-500', reached ? 'scale-x-100' : 'scale-x-0')} /></span>
+                      <span className={cn('mt-2.5 flex items-center gap-1.5 text-sm font-semibold', number === currentStep ? 'text-[#202A3D]' : 'text-[#6B7280]', number < currentStep && 'group-hover:text-primary')}>
+                        {number < currentStep ? <Check size={14} strokeWidth={3} className="text-primary" /> : <span className="tabular-nums">{number}.</span>}{step.tab}
                       </span>
-                    </div>
-                    <div>
-                      <HeadingTag className="font-serif text-3xl font-semibold text-[#202A3D] sm:text-4xl">
-                        {generatorTitle}
-                      </HeadingTag>
-                      <h3 className="mt-4 text-xl font-semibold text-[#202A3D]">
-                        {currentStepMeta.title}
-                      </h3>
-                      <p className="mt-2 text-sm leading-6 text-[#6B7280]">
-                        {currentStepMeta.description}
-                      </p>
-                    </div>
-                  </div>
+                    </button>
+                  </li>
+                })}
+              </ol>
 
-                  <div className="h-2 w-full overflow-hidden rounded-full bg-[#E5DED2]">
-                    <div
-                      className="h-full bg-primary transition-all duration-500 ease-out"
-                      style={{ width: `${(currentStep / TOTAL_STEPS) * 100}%` }}
-                    />
-                  </div>
-
-                  <div className="flex flex-wrap gap-2 text-xs text-[#6B7280]">
-                    {(prefilledValues.recipientName || prefilledValues.relationship) && (
-                      <span className="rounded-full bg-[#FFF8F6] px-3 py-1 font-medium text-[#202A3D]">
-                        Prefilled for {prefilledValues.recipientName || 'your recipient'}
-                        {prefilledValues.relationship ? ` • ${prefilledValues.relationship}` : ''}
-                      </span>
-                    )}
-                  </div>
-                </div>
+              <div key={currentStep} className="studio-step mt-5 sm:mt-7">
+                <h3 className="font-serif text-[1.7rem] font-semibold leading-tight text-[#202A3D] sm:text-4xl">{currentStepMeta.title}</h3>
+                <p className={cn("mt-2 max-w-lg text-[15px] leading-6 text-[#525B70]", currentStep === 1 && "hidden sm:block")}>{currentStepMeta.description}</p>
 
                 {errorToast && (
                   <Alert className={cn(
-                    "border",
+                    "mt-5 border",
                     errorToast.type === 'error' && "border-red-200 bg-red-50 text-red-700",
                     errorToast.type === 'warning' && "border-amber-200 bg-amber-50 text-amber-800",
                     errorToast.type === 'info' && "border-blue-200 bg-blue-50 text-blue-800"
@@ -1151,135 +1100,70 @@ export default function CardGenerator({
                   </Alert>
                 )}
 
-                {currentStep === 1 && renderRecipientFields()}
-                {currentStep === 2 && renderMessageFields()}
-                {currentStep === 3 && renderFormatFields()}
-
-              </div>
-            </section>
-
-            <aside className="border-t border-[#F1D6DF] bg-[#FFF8F6] p-5 sm:p-6 lg:border-l lg:border-t-0 lg:p-8">
-              <div className="space-y-5 lg:sticky lg:top-24">
-                <div className="flex items-center justify-between gap-4">
-                  <div>
-                    <div className="text-sm font-semibold uppercase tracking-[0.18em] text-primary">
-                      Preview
-                    </div>
-                    <div className="mt-1 text-base font-semibold text-[#202A3D]">
-                      Stable card preview
-                    </div>
-                    <p className="mt-1 text-sm text-[#6B7280]">
-                      The preview stays out of the way while you fill the form, then updates here.
-                    </p>
-                  </div>
-                  <button
-                    type="button"
-                    onClick={() => setShowMobilePreview((open) => !open)}
-                    className="inline-flex min-h-[44px] items-center rounded-lg border border-[#F1D6DF] bg-white px-4 text-sm font-semibold text-primary transition-colors hover:bg-primary/10 lg:hidden"
-                  >
-                    {shouldRenderPreview ? 'Hide preview' : 'Show preview'}
-                  </button>
-                </div>
-
-                <div className={cn(!shouldRenderPreview && "hidden lg:block", "rounded-xl border border-[#F1D6DF] bg-white p-4 shadow-lg")}>
-                  <div className="flex min-h-[300px] flex-col items-center justify-center">
-                    {imageStates[0]?.isLoading ? (
-                      <div className="relative aspect-[2/3] w-full max-w-sm overflow-hidden rounded-2xl shadow-2xl">
-                        <MagicalCardCreation format={imageStates[0]?.format} />
-                      </div>
-                    ) : imageStates[0]?.url ? (
-                      <div className="w-full max-w-sm">
-                        <ImageViewer
-                          alt="Generated Card"
-                          cardId={imageStates[0].id || '1'}
-                          cardType={currentCardType}
-                          imgUrl={imageStates[0].url}
-                          isNewCard={true}
-                          svgContent={imageStates[0].svgContent}
-                        />
-                      </div>
-                    ) : initialImgUrl ? (
-                      <div className="w-full max-w-sm">
-                        <div className="overflow-hidden rounded-2xl border border-gray-100 bg-white shadow-2xl">
-                          {/* Default generator preview should be visible in initial HTML for faster LCP discovery. */}
-                          {/* eslint-disable-next-line @next/next/no-img-element */}
-                          <img
-                            src={initialImgUrl}
-                            alt={`${seoCardLabel} card preview`}
-                            width={400}
-                            height={600}
-                            loading="eager"
-                            fetchPriority="high"
-                            decoding="async"
-                            className="h-auto w-full object-contain"
-                          />
-                        </div>
-                      </div>
-                    ) : (
-                      <div className="text-center opacity-60">
-                        <div className="mx-auto mb-4 h-64 w-48 animate-pulse rounded-2xl bg-gray-200" />
-                        <p className="text-sm text-gray-500">Your draft will appear here.</p>
-                      </div>
-                    )}
-                  </div>
-                </div>
-
-                {!shouldRenderPreview && (
-                  <div className="rounded-xl border border-dashed border-[#F1D6DF] bg-white p-5 text-sm text-[#6B7280] lg:hidden">
-                    Preview is tucked below the fold until you need it, so you can stay focused on the form.
-                  </div>
-                )}
-
-                <div className="rounded-xl border border-[#F1D6DF] bg-white p-4 text-sm text-[#6B7280] shadow-sm">
-                  <div className="font-semibold text-[#202A3D]">What happens next</div>
-                  <ul className="mt-3 space-y-2">
-                    <li>1. Add recipient and occasion context.</li>
-                    <li>2. Write the message and tone.</li>
-                    <li>3. Pick the format, then generate and share.</li>
-                  </ul>
+                <div className="mt-5 sm:mt-7">
+                  {currentStep === 1 && renderRecipientFields()}
+                  {currentStep === 2 && renderMessageFields()}
+                  {currentStep === 3 && renderFormatFields()}
                 </div>
               </div>
-            </aside>
-          </div>
-        </div>
-
-        <div className={cn("fixed inset-x-0 bottom-0 z-40 border-t border-[#F1D6DF] bg-white/95 backdrop-blur-xl lg:hidden", !showMobileActionBar && "hidden")}>
-          <div className="mx-auto max-w-6xl px-4 py-3">
-            <div className="mb-2 flex items-center justify-between gap-4 text-xs font-medium text-[#6B7280]">
-              <span>Step {currentStep} of {TOTAL_STEPS}: {currentStepMeta.title}</span>
             </div>
-            {renderActionButtons(true)}
-          </div>
-        </div>
 
-        <div className={cn("fixed inset-x-0 bottom-0 z-40 hidden border-t border-[#F1D6DF] bg-white/95 shadow-[0_-12px_30px_rgba(32,42,61,0.08)] backdrop-blur-xl lg:block", !showMobileActionBar && "lg:hidden")}>
-          <div className="mx-auto flex max-w-6xl items-center justify-between gap-6 px-8 py-4">
-            <div className="min-w-0">
-              <div className="text-xs font-semibold uppercase tracking-[0.18em] text-primary">
-                Step {currentStep} of {TOTAL_STEPS}
-              </div>
-              <div className="mt-1 text-sm font-semibold text-[#202A3D]">
-                {currentStepMeta.title}
-              </div>
-              <p className="mt-1 text-sm text-[#6B7280]">
-                Continue through the generator, then refine and share the finished card.
-              </p>
-            </div>
-            <div className="w-[min(420px,40vw)]">
+            <div className="sticky bottom-0 z-20 hidden items-center gap-5 border-t border-[#F6E6EA] bg-white/95 px-10 py-4 backdrop-blur lg:flex">
+              <div className="max-w-[190px]">{quotaMeter}</div>
               {renderActionButtons()}
             </div>
+          </section>
+
+          <aside aria-label="Live card" className="studio-stage order-first border-b border-[#F1D6DF] lg:order-none lg:border-b-0 lg:border-l"
+            style={{ '--stage': stageColor(sketch.palette) } as React.CSSProperties}>
+            <div className="flex flex-col items-center px-5 py-4 lg:sticky lg:top-20 lg:px-10 lg:py-10">
+              <div className="studio-card w-[148px] sm:w-[240px] lg:w-[min(400px,calc((100svh-250px)*5/7))]">
+                <LiveCard {...liveCard} id="studio" playful />
+              </div>
+              <p className="mt-6 hidden font-hand text-2xl text-[#5B4650] lg:block">{playHint(sketch.scene)}</p>
+              <p className="mt-1 hidden max-w-xs text-center text-sm leading-6 text-[#5B5560] lg:block">
+                A live sketch. The finished card is an original, designed around these words.
+              </p>
+            </div>
+          </aside>
+        </div>
+
+        <div data-bottom-bar={showMobileActionBar ? 'shown' : 'hidden'} className={cn("fixed inset-x-0 bottom-0 z-40 border-t border-[#F1D6DF] bg-white/95 px-4 pb-[max(12px,env(safe-area-inset-bottom))] pt-2.5 backdrop-blur-xl lg:hidden", !showMobileActionBar && "hidden")}>
+          <div className="mb-2">{quotaMeter}</div>
+          <div className="flex items-center gap-3">
+            <button type="button" onClick={() => setPreviewOpen(true)} aria-label="See the card full size" className="relative block w-[34px] shrink-0 rounded focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/50 focus-visible:ring-offset-2">
+              <LiveCard {...liveCard} id="thumb" still />
+              <span className="absolute -bottom-1.5 -right-2 z-10 grid h-5 w-5 place-items-center rounded-full bg-[#202A3D] text-white"><Maximize2 size={10} strokeWidth={3} /></span>
+            </button>
+            {renderActionButtons()}
           </div>
         </div>
       </div>
 
+      <Dialog open={previewOpen} onOpenChange={setPreviewOpen}>
+        <DialogContent className="max-w-[min(92vw,420px)] rounded-2xl border-0 bg-[#FFF8F6] p-5 pt-12">
+          <DialogTitle className="sr-only">Your card so far</DialogTitle>
+          <DialogDescription className="order-last text-center text-sm leading-6 text-[#5B5560]">A live sketch. The finished card is an original, designed around these words.</DialogDescription>
+          <LiveCard {...liveCard} id="preview" playful />
+        </DialogContent>
+      </Dialog>
+
        {/* Modals */}
        <Dialog open={showAuthDialog} onOpenChange={setShowAuthDialog}>
-        <DialogContent>
-          <DialogTitle>Continue to generate</DialogTitle>
-          <DialogDescription>Use your Google account to create and save this card.</DialogDescription>
-          <Button onClick={handleLogin} disabled={isAuthLoading}>
-            {isAuthLoading ? <Loader2 className="animate-spin"/> : 'Continue with Google'}
-          </Button>
+        <DialogContent className="max-w-[min(92vw,460px)] gap-0 overflow-hidden rounded-[22px] p-0">
+          <div className="studio-stage flex justify-center pb-6 pt-8" style={{ '--stage': stageColor(sketch.palette) } as React.CSSProperties}>
+            <div className="studio-card w-36 sm:w-40"><LiveCard {...liveCard} id="auth" still /></div>
+          </div>
+          <div className="space-y-3 p-6">
+            <DialogTitle className="font-serif text-2xl leading-tight text-[#202A3D]">{recipientName && recipientName.length <= 14 ? `Sign in to make ${recipientName}’s card` : 'Sign in to make this card'}</DialogTitle>
+            <DialogDescription className="text-[15px] leading-6 text-[#525B70]">
+              Everything you wrote is kept. We start on the card as soon as you’re back, and save it to My Cards.
+              {getCardCost(selectedFormat) === 1 && ' New here? Your first card is free.'}
+            </DialogDescription>
+            <Button onClick={handleLogin} disabled={isAuthLoading} className="!mt-5 h-12 w-full rounded-full text-base">
+              {isAuthLoading ? <Loader2 className="animate-spin"/> : 'Continue with Google'}
+            </Button>
+          </div>
         </DialogContent>
       </Dialog>
       
@@ -1288,7 +1172,20 @@ export default function CardGenerator({
         onOpenChange={setIsPaywallOpen}
         intent={paywallIntent}
         source={`card_generator_${paywallIntent}`}
-        onCardsEarned={refreshQuota}
+        card={liveCard}
+        cardsNeeded={getCardCost(selectedFormat)}
+        onBeforeCheckout={() => {
+          window.localStorage.setItem(PENDING_CARD_GENERATION_STORAGE_KEY, JSON.stringify(buildPendingCardGeneration({
+            generatorCardType: wishCardType, cardType: currentCardType, formData: { ...formData }, customValues: { ...customValues },
+            selectedSize, selectedModelId: selectedModel.id, selectedFormat, selectedStyleId, selectedTier,
+            uploadedRefUrls: [...uploadedRefUrls], isPrivateCard: true, currentStep,
+          })));
+        }}
+        onCardsEarned={() => {
+          const options = pendingOptions.current;
+          if (options) void runGeneration(options);
+          else void refreshQuota();
+        }}
       />
 
       {/* Style Dialog Re-implementation */}

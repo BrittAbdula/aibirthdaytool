@@ -1,0 +1,445 @@
+<!doctype html><html lang="en" data-free-design data-pending><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta http-equiv="Content-Security-Policy" content="default-src &#39;none&#39;; script-src &#39;sha256-7g8PXyO/kRtuMLXpOChtcRRaZpv6DqaaJt67T3Aw7Ig=&#39;; style-src &#39;unsafe-inline&#39; https://fonts.googleapis.com; font-src https://fonts.gstatic.com; base-uri &#39;none&#39;; form-action &#39;none&#39;; object-src &#39;none&#39;"><title>No need to be brave today.</title><link id="card-fonts" rel="stylesheet" media="print" href="https://fonts.googleapis.com/css2?family=Fraunces&family=Manrope&display=swap"><style>
+:root{--ground:#d9e2e3;--ink:#172a2b;--accent:#c46b4e;background:var(--ground);color:var(--ink)}
+*{box-sizing:border-box}body{margin:0}main.design{isolation:isolate;position:relative;width:100%;max-width:500px;min-height:100svh;margin:auto;padding:24px;display:flex;flex-direction:column;gap:18px;background:var(--ground);font:17px/1.5 'Manrope',system-ui,sans-serif}
+[data-slot]{white-space:pre-wrap;overflow-wrap:anywhere;flex-shrink:0}h1{font-size:42px;line-height:1.1;margin:0}p{margin:0 0 .7em}[data-slot="closing"]{font-size:16px}[data-slot="reveal"]{font-size:20px}[data-slot="controls"]{text-align:center}
+[data-act]{cursor:pointer;touch-action:manipulation;flex-shrink:0;border:0;background:transparent;color:inherit;min-height:44px;min-width:44px;padding:0}
+.touch-hint,.replay{font:inherit;font-size:14px;background:transparent;border:0;border-bottom:1px solid currentColor;color:inherit;min-height:44px;padding:8px 12px;cursor:pointer}button:focus-visible{outline:2px dashed currentColor;outline-offset:4px}
+</style><style>.design {
+  --paper-line: rgba(23, 42, 43, .14);
+  min-height: 100vh;
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  gap: clamp(18px, 4vh, 34px);
+  padding: clamp(28px, 6vh, 58px) 24px 28px;
+  background:
+    linear-gradient(90deg, transparent 0 11px, var(--paper-line) 12px 13px, transparent 14px),
+    var(--ground);
+  color: var(--ink);
+  font-family: Manrope, "Segoe UI", Arial, sans-serif;
+  overflow-x: hidden;
+}
+
+.design .title {
+  max-width: 340px;
+  margin: 0;
+  font-family: Fraunces, Georgia, serif;
+  font-size: clamp(2.35rem, 10vw, 4.2rem);
+  font-weight: 500;
+  line-height: .98;
+  letter-spacing: 0;
+}
+
+.design .message {
+  max-width: 310px;
+  padding-left: 18px;
+  border-left: 3px solid var(--accent);
+  font-size: clamp(1.05rem, 4.2vw, 1.3rem);
+  line-height: 1.48;
+}
+
+.design .message p {
+  margin: 0;
+}
+
+.design .window-button {
+  align-self: center;
+  width: min(74vw, 256px);
+  min-width: 180px;
+  min-height: 190px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+
+.design .window-frame {
+  position: relative;
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  grid-template-rows: 1fr 1fr;
+  width: 100%;
+  aspect-ratio: 1 / 1.08;
+  padding: 12px;
+  box-sizing: border-box;
+  background: var(--ink);
+  box-shadow: 10px 11px 0 rgba(23, 42, 43, .15);
+  transform: rotate(-2deg);
+  transition: transform .5s ease, box-shadow .5s ease;
+  overflow: hidden;
+}
+
+.design .window-frame::before {
+  position: absolute;
+  inset: 12px;
+  content: "";
+  background: rgba(217, 226, 227, .76);
+  border: 2px solid var(--ground);
+  z-index: 1;
+}
+
+.design .pane {
+  position: relative;
+  z-index: 2;
+  border: 2px solid var(--ground);
+  background: rgba(217, 226, 227, .38);
+}
+
+.design .pane-one {
+  border-top: 0;
+  border-left: 0;
+}
+
+.design .pane-two {
+  border-top: 0;
+  border-right: 0;
+}
+
+.design .pane-three {
+  border-bottom: 0;
+  border-left: 0;
+}
+
+.design .pane-four {
+  border-bottom: 0;
+  border-right: 0;
+}
+
+.design .warm-lamp {
+  position: absolute;
+  z-index: 3;
+  left: 50%;
+  bottom: 19%;
+  width: 42px;
+  height: 30px;
+  background: var(--accent);
+  clip-path: polygon(15% 0, 85% 0, 100% 72%, 0 72%);
+  transform: translateX(-50%);
+  filter: brightness(.72);
+  transition: filter .55s ease, box-shadow .55s ease, transform .55s ease;
+}
+
+.design .warm-lamp::after {
+  position: absolute;
+  left: 18px;
+  bottom: -9px;
+  width: 6px;
+  height: 14px;
+  content: "";
+  background: var(--ink);
+}
+
+.design .rain {
+  position: absolute;
+  z-index: 4;
+  width: 2px;
+  height: 24px;
+  background: var(--accent);
+  opacity: .7;
+  transform: rotate(18deg);
+  animation: rainfall 2.8s linear infinite;
+}
+
+.design .rain-one {
+  top: 16%;
+  left: 19%;
+}
+
+.design .rain-two {
+  top: 37%;
+  right: 22%;
+  animation-delay: -.9s;
+}
+
+.design .rain-three {
+  top: 60%;
+  left: 65%;
+  animation-delay: -1.7s;
+}
+
+.design .closing {
+  align-self: flex-end;
+  max-width: 190px;
+  margin-top: auto;
+  font-family: Fraunces, Georgia, serif;
+  font-size: 1.18rem;
+  line-height: 1.25;
+  text-align: right;
+}
+
+.design .reveal {
+  max-width: 300px;
+  font-size: 1rem;
+  line-height: 1.45;
+  opacity: 0;
+  transform: translateY(8px);
+  transition: opacity .5s ease, transform .5s ease;
+}
+
+.design .controls {
+  min-height: 44px;
+  font-size: .9rem;
+}
+
+.design .controls button {
+  min-height: 44px;
+  padding: 8px 12px;
+  border: 1px solid var(--ink);
+  border-radius: 0;
+  color: var(--ink);
+  background: transparent;
+  font: inherit;
+  cursor: pointer;
+}
+
+.design .controls button:first-child {
+  margin-right: 8px;
+}
+
+.design .window-button:hover .window-frame,.design .window-button:focus-visible .window-frame {
+  transform: rotate(1deg) translateY(-3px);
+  box-shadow: 13px 14px 0 rgba(23, 42, 43, .16);
+}
+
+.design .window-button:focus-visible {
+  outline: 3px solid var(--accent);
+  outline-offset: 5px;
+}
+
+.design .window-frame {
+  animation: quiet-sway 5s ease-in-out infinite;
+}
+
+[data-revealed] .design .window-frame {
+  animation: none;
+  transform: rotate(0) scale(1.035);
+  box-shadow: 13px 14px 0 rgba(23, 42, 43, .2);
+}
+
+[data-revealed] .design .warm-lamp {
+  filter: brightness(1.35);
+  box-shadow: 0 0 30px 13px rgba(196, 107, 78, .55);
+  transform: translateX(-50%) scale(1.12);
+}
+
+[data-revealed] .design .rain {
+  opacity: .25;
+  animation-play-state: paused;
+}
+
+[data-revealed] .design .reveal {
+  opacity: 1;
+  transform: translateY(0);
+}
+
+@keyframes quiet-sway {
+  0%, 100% { transform: rotate(-2deg) translateY(0); }
+  50% { transform: rotate(-1deg) translateY(-4px); }
+}
+
+@keyframes rainfall {
+  from { transform: translateY(-20px) rotate(18deg); }
+  to { transform: translateY(150px) rotate(18deg); }
+}
+
+@media (max-width: 340px) {
+  .design {
+    gap: 16px;
+    padding-top: 24px;
+  }
+
+  .design .title {
+    font-size: 2.2rem;
+  }
+
+  .design .window-button {
+    min-height: 160px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .design .window-frame,.design .rain {
+    animation: none;
+  }
+
+  .design .window-frame,.design .warm-lamp,.design .reveal {
+    transition: none;
+  }
+}</style><style>
+[hidden]{display:none!important}html[data-pending] [data-slot="reveal"]{visibility:hidden!important}
+.design>[data-slot]{position:relative;z-index:2}.design>[data-act]{position:relative;z-index:1}.design::before,.design::after{pointer-events:none!important;z-index:0!important}
+[data-slot]::before,[data-slot]::after,[data-slot] *::before,[data-slot] *::after{content:none!important}
+:lang(zh) [data-slot="headline"],:lang(ja) [data-slot="headline"]{line-height:1.35;letter-spacing:0}
+:lang(ar) .design,:lang(he) .design{direction:rtl}
+html[data-still] *,html[data-still] *::before,html[data-still] *::after{animation:none!important;transition:none!important}
+@media(prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style></head><body><main class="design"><h1 class="title" data-slot="headline">No need to be brave today.</h1><button class="window-button" data-act="tap" type="button" aria-controls="surprise" aria-label="Tap the window here"><span class="window-frame"><span class="pane pane-one"></span><span class="pane pane-two"></span><span class="pane pane-three"></span><span class="pane pane-four"></span><span class="warm-lamp"></span><span class="rain rain-one"></span><span class="rain rain-two"></span><span class="rain rain-three"></span></span></button><div class="message" data-slot="lines"><p>I can sit with you.</p></div><div class="closing" data-slot="closing">Here, always</div><div class="reveal" data-slot="reveal" id="surprise" aria-live="polite">Our quiet rainy-afternoon bookshop, kept warm for you.</div><div class="controls" data-slot="controls"><button type="button" class="touch-hint">Tap the window here</button><button type="button" class="replay" hidden>Replay</button></div></main><script>// Runs on the actual recipient viewport, including after font swaps and reveals.
+// The model controls art direction; this layer protects readable, reachable content.
+(() => {
+  if (!document.documentElement.hasAttribute('data-free-design')) return;
+  const root = document.querySelector('.design');
+  const corrections = new Set();
+  const force = (node, styles) => Object.entries(styles).forEach(([key, value]) => node.style.setProperty(key, value, 'important'));
+  const rgba = value => {
+    if (!/^rgba?\(/.test(value)) return null;
+    const values = value.match(/[\d.]+/g)?.map(Number);
+    return values && values.length >= 3 ? [...values.slice(0, 3), values[3] ?? 1] : null;
+  };
+  const luminance = color => color.slice(0, 3).map(n => n / 255).map(v => v <= .04045 ? v / 12.92 : ((v + .055) / 1.055) ** 2.4)
+    .reduce((sum, v, i) => sum + v * [.2126, .7152, .0722][i], 0);
+  const ratio = (a, b) => (Math.max(luminance(a), luminance(b)) + .05) / (Math.min(luminance(a), luminance(b)) + .05);
+  const readable = { 'box-sizing': 'border-box', opacity: '1', visibility: 'visible', filter: 'none', 'mix-blend-mode': 'normal',
+    transform: 'none', scale: 'none', rotate: 'none', translate: 'none', animation: 'none', transition: 'none',
+    'clip-path': 'none', mask: 'none', 'box-shadow': 'none', 'text-shadow': 'none', '-webkit-text-stroke': '0', 'text-indent': '0',
+    'white-space': 'pre-wrap', 'overflow-wrap': 'anywhere', 'word-break': 'normal', 'writing-mode': 'horizontal-tb' };
+  function protect() {
+    force(root, { ...readable, display: getComputedStyle(root).display === 'grid' ? 'grid' : 'flex', position: 'relative',
+      width: '100%', 'max-width': '500px', 'min-width': '0', height: 'auto', 'max-height': 'none', 'min-height': '100svh',
+      margin: '0 auto', overflow: 'clip', 'flex-direction': 'column' });
+    const ground = getComputedStyle(document.documentElement).backgroundColor;
+    const slots = [...root.querySelectorAll(':scope > [data-slot]')];
+    const textNodes = [];
+    for (const slot of slots) {
+      const appearance = { ...readable, visibility: slot.dataset.slot === 'reveal' && document.documentElement.hasAttribute('data-pending') ? 'hidden' : 'visible' };
+      const style = getComputedStyle(slot);
+      const own = rgba(style.backgroundColor);
+      const paper = own?.[3] === 1 ? style.backgroundColor : ground;
+      force(slot, { ...appearance, position: 'relative', inset: 'auto', 'z-index': '2', display: 'block',
+        'min-width': '0', 'max-width': '100%', height: 'auto', 'min-height': '0', 'max-height': 'none', overflow: 'visible',
+        'flex-shrink': '0', background: paper,
+        ...Object.fromEntries(['top', 'right', 'bottom', 'left'].map(side => [`padding-${side}`, Math.min(32, parseFloat(style.getPropertyValue(`padding-${side}`))) + 'px'])) });
+      const nodes = [slot, ...slot.querySelectorAll('p,button')];
+      for (const node of nodes) {
+        const computed = getComputedStyle(node);
+        const ink = rgba(computed.color);
+        const bg = rgba(paper);
+        const actual = ink ? ink.slice(0, 3).map((v, i) => v * ink[3] + bg[i] * (1 - ink[3])) : [0, 0, 0];
+        const good = ratio(actual, bg) >= 4.5;
+        const chosen = good ? actual : ratio([0, 0, 0], bg) > ratio([255, 255, 255], bg) ? [0, 0, 0] : [255, 255, 255];
+        if (!good) corrections.add('contrast');
+        const floor = slot.dataset.slot === 'headline' ? 26 : slot.dataset.slot === 'controls' ? 14 : 16;
+        const size = Math.max(floor, Math.min(slot.dataset.slot === 'headline' ? 80 : 28, parseFloat(computed.fontSize)));
+        const color = `rgb(${chosen.join(',')})`;
+        force(node, { ...appearance, color, '-webkit-text-fill-color': color, 'font-size': size + 'px',
+          'line-height': slot.dataset.slot === 'headline' ? (/^(zh|ja|ko)/.test(document.documentElement.lang) ? '1.35' : '1.15') : '1.5', 'letter-spacing': 'normal',
+          'word-spacing': 'normal', ...(node !== slot ? { background: 'transparent', position: 'relative', inset: 'auto', height: 'auto', 'max-height': 'none', overflow: 'visible' } : {}),
+          ...(node.tagName === 'P' && node !== slot ? { display: 'block', width: 'auto', 'max-width': '100%', 'min-width': '0', padding: '0', margin: '0 0 .7em' } : {}) });
+        if (node.tagName === 'BUTTON') force(node, { display: node.hidden ? 'none' : 'inline-block', 'min-width': '44px', 'min-height': '44px', 'pointer-events': 'auto' });
+        if (node.textContent.trim() && !node.hidden) textNodes.push({ node, contrast: ratio(chosen, bg) });
+      }
+    }
+    const action = root.querySelector('[data-act]');
+    const actionStyle = getComputedStyle(action);
+    force(action, { position: 'relative', inset: 'auto', transform: 'none', scale: 'none', rotate: 'none', translate: 'none',
+      'z-index': '1', display: ['none', 'contents'].includes(actionStyle.display) ? 'block' : actionStyle.display,
+      visibility: 'visible', opacity: '1', 'pointer-events': 'auto',
+      'min-width': Math.max(44, parseFloat(actionStyle.minWidth) || 0) + 'px',
+      'min-height': Math.max(44, parseFloat(actionStyle.minHeight) || 0) + 'px',
+      'max-width': '100%', 'flex-shrink': '0', overflow: 'hidden' });
+    const blocks = [...slots.filter(slot => slot.textContent.trim()), action];
+    const rects = blocks.map(node => node.getBoundingClientRect());
+    const outside = rects.some(r => r.left < 16 || r.right > innerWidth - 16 || r.width < 1 || r.top + scrollY < 0);
+    const collision = rects.some((a, i) => rects.some((b, j) => i < j && Math.min(a.right, b.right) - Math.max(a.left, b.left) > 1 && Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top) > 1));
+    if (outside || collision) {
+      corrections.add('layout');
+      force(root, { display: 'flex', 'flex-direction': 'column', gap: '18px', padding: '24px', 'align-items': 'stretch', 'justify-content': 'flex-start' });
+      for (const block of blocks) force(block, { width: 'auto', 'min-width': '0', 'max-width': '100%', margin: '0', 'flex-shrink': '0', order: '0', 'align-self': 'stretch' });
+      force(action, { width: '100%', height: '220px' });
+    }
+    document.documentElement.dataset.quality = corrections.size ? 'repaired' : 'passed';
+    window.__cardQualityReport = { corrections: [...corrections], minimumContrast: Math.min(...textNodes.map(item => item.contrast)) };
+  }
+  window.__protectCard = protect;
+  protect();
+  let frame;
+  const schedule = () => { cancelAnimationFrame(frame); frame = requestAnimationFrame(protect); };
+  addEventListener('resize', schedule);
+  document.fonts?.addEventListener('loadingdone', schedule);
+})();
+
+// Trusted, finite interaction shared by every generated card. No model scripts.
+(() => {
+  // A slow font stylesheet must never block the interaction script.
+  const fonts = document.getElementById('card-fonts');
+  if (fonts) {
+    const enableFonts = () => { fonts.media = 'all'; requestAnimationFrame(() => window.__protectCard?.()); };
+    fonts.addEventListener('load', enableFonts, { once: true });
+    if (fonts.sheet) enableFonts();
+  }
+  const root = document.documentElement;
+  const action = document.querySelector('[data-act]');
+  const reveal = document.querySelector('[data-slot="reveal"]');
+  const hint = document.querySelector('.touch-hint');
+  const replay = document.querySelector('.replay');
+  const still = root.hasAttribute('data-still');
+  let timer = 0;
+  let frame = 0;
+  let started = 0;
+  function report(event) {
+    if (!still && window.parent !== window) window.parent.postMessage({
+      type: 'mewtru-interactive', event, corrections: window.__cardQualityReport?.corrections || [],
+    }, '*');
+  }
+  function cancel() {
+    clearTimeout(timer);
+    cancelAnimationFrame(frame);
+    action.style.setProperty('--hold', '0');
+  }
+  function open() {
+    const alreadyOpen = root.hasAttribute('data-revealed');
+    cancel();
+    root.removeAttribute('data-pending');
+    root.setAttribute('data-revealed', '');
+    action.setAttribute('data-done', '');
+    action.setAttribute('aria-expanded', 'true');
+    reveal.removeAttribute('aria-hidden');
+    hint.hidden = true;
+    replay.hidden = still;
+    window.__protectCard?.();
+    if (!alreadyOpen) report('reveal');
+  }
+  function reset() {
+    cancel();
+    root.removeAttribute('data-revealed');
+    root.setAttribute('data-pending', '');
+    action.removeAttribute('data-done');
+    action.setAttribute('aria-expanded', 'false');
+    reveal.setAttribute('aria-hidden', 'true');
+    hint.hidden = false;
+    replay.hidden = true;
+    window.__protectCard?.();
+  }
+  if (still) { open(); return; }
+  reset();
+  window.addEventListener('message', event => {
+    if (event.source === window.parent && event.data === 'mewtru-interactive-ready') report('ready');
+  });
+  report('ready');
+  // Sandboxed iframe key events do not bubble to a preview dialog's close handler.
+  document.addEventListener('keydown', event => { if (event.key === 'Escape') { cancel(); report('dismiss'); } });
+  action.addEventListener('click', e => {
+    // Native keyboard/assistive clicks open immediately, including hold cards.
+    if (action.dataset.act === 'tap' || e.detail === 0) open();
+  });
+  if (action.dataset.act === 'hold') {
+    action.addEventListener('pointerdown', e => {
+      if (e.button !== 0) return;
+      cancel();
+      action.setPointerCapture(e.pointerId);
+      started = performance.now();
+      const tick = () => {
+        action.style.setProperty('--hold', String(Math.min(1, (performance.now() - started) / 1100)));
+        frame = requestAnimationFrame(tick);
+      };
+      tick();
+      timer = setTimeout(open, 1100);
+    });
+    ['pointerup', 'pointercancel', 'lostpointercapture', 'blur'].forEach(event => action.addEventListener(event, cancel));
+    document.addEventListener('visibilitychange', () => { if (document.hidden) cancel(); });
+  }
+  // The visible hint doubles as a tap alternative for people who cannot hold.
+  hint.addEventListener('click', open);
+  replay.addEventListener('click', () => { reset(); report('replay'); action.focus(); });
+})();
+</script></body></html>

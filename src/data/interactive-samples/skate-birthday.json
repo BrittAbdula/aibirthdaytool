@@ -1,0 +1,27 @@
+{
+  "kind": "mewtru-interactive-v2",
+  "style": "Seaside skate-zine keepsake",
+  "headline": "Another lap around the sun.",
+  "design": {
+    "intent": "A little skateboard rests like a well-loved seaside keepsake; tapping flips it to reveal the shared memory of learning to ride by the sea, turning a birthday lap into another playful roll together.",
+    "html": "<h1 class=\"headline\" data-slot=\"headline\"></h1><div class=\"message\" data-slot=\"lines\"></div><button class=\"skateboard\" data-act=\"tap\"><span class=\"deck\"><span class=\"grip\"></span><span class=\"stripe\"></span><span class=\"truck\"></span><span class=\"wheel wheel-one\"></span><span class=\"wheel wheel-two\"></span><span class=\"flip-mark\"></span></span></button><p class=\"reveal\" data-slot=\"reveal\"></p><footer class=\"signature\" data-slot=\"closing\"></footer><div class=\"controls\" data-slot=\"controls\"></div>",
+    "css": ".design {\n  box-sizing: border-box;\n  min-height: 100svh;\n  padding: clamp(24px, 6vh, 48px) 24px 28px;\n  display: flex;\n  flex-direction: column;\n  align-items: center;\n  gap: 16px;\n  overflow-x: hidden;\n  background-color: var(--ground);\n  color: var(--ink);\n  font-family: Manrope, Arial, sans-serif;\n  text-align: center;\n  position: relative;\n}\n\n.design .headline {\n  box-sizing: border-box;\n  width: min(100%, 340px);\n  margin: 0;\n  font-family: Fraunces, Georgia, serif;\n  font-size: clamp(42px, 12vw, 58px);\n  font-weight: 700;\n  line-height: .98;\n}\n\n.design .message {\n  width: min(100%, 320px);\n  font-size: 19px;\n  line-height: 1.45;\n}\n\n.design .message p {\n  margin: 0;\n}\n\n.design .skateboard {\n  position: relative;\n  display: grid;\n  place-items: center;\n  flex: 0 0 auto;\n  width: 148px;\n  height: 214px;\n  margin: 5px 0 0;\n  padding: 0;\n  border: 0;\n  background: transparent;\n  cursor: pointer;\n  touch-action: manipulation;\n  -webkit-tap-highlight-color: transparent;\n}\n\n.design .skateboard:focus-visible {\n  outline: 3px solid var(--ink);\n  outline-offset: 5px;\n}\n\n.design .deck {\n  position: relative;\n  display: block;\n  width: 70px;\n  height: 184px;\n  border: 3px solid var(--ink);\n  border-radius: 35px 35px 24px 24px;\n  background: var(--accent);\n  box-shadow: 7px 8px 0 #18393622, inset 0 0 0 5px #ffffff38;\n  transform: rotate(-13deg);\n  transition: transform 620ms cubic-bezier(.2,.75,.25,1), background-color 500ms ease;\n  animation: coast 3.4s ease-in-out infinite;\n}\n\n.design .grip {\n  position: absolute;\n  inset: 12px 11px 31px;\n  border: 2px dashed #F4F0E488;\n  border-radius: 24px 24px 16px 16px;\n}\n\n.design .stripe {\n  position: absolute;\n  left: 50%;\n  top: 48px;\n  width: 17px;\n  height: 68px;\n  border-radius: 10px;\n  background: #F4F0E4;\n  transform: translateX(-50%) rotate(8deg);\n}\n\n.design .truck {\n  position: absolute;\n  left: 12px;\n  right: 12px;\n  bottom: 28px;\n  height: 5px;\n  border-radius: 5px;\n  background: var(--ink);\n}\n\n.design .wheel {\n  position: absolute;\n  bottom: 14px;\n  width: 14px;\n  height: 14px;\n  border: 2px solid var(--ink);\n  border-radius: 50%;\n  background: #F4F0E4;\n}\n\n.design .wheel-one {\n  left: 11px;\n}\n\n.design .wheel-two {\n  right: 11px;\n}\n\n.design .flip-mark {\n  position: absolute;\n  left: 50%;\n  top: 50%;\n  width: 19px;\n  height: 19px;\n  border-top: 2px solid var(--ink);\n  border-right: 2px solid var(--ink);\n  opacity: 0;\n  transform: translate(-50%, -50%) rotate(45deg) scale(.6);\n  transition: opacity 300ms ease, transform 500ms ease;\n}\n\n.design .reveal {\n  max-width: 300px;\n  margin: 0;\n  font-size: 16px;\n  line-height: 1.35;\n  font-weight: 700;\n}\n\n.design .signature {\n  min-height: 22px;\n  margin-top: auto;\n  align-self: flex-end;\n  font-size: 16px;\n  font-weight: 700;\n}\n\n.design .controls {\n  width: min(100%, 320px);\n  min-height: 44px;\n  display: flex;\n  align-items: center;\n  justify-content: center;\n  gap: 12px;\n  font-size: 14px;\n}\n\n.design .controls button {\n  min-height: 44px;\n  padding: 8px 12px;\n  border: 1px solid var(--ink);\n  border-radius: 3px;\n  background: transparent;\n  color: var(--ink);\n  font: inherit;\n}\n\n[data-revealed] .design .deck {\n  transform: rotate(167deg);\n  background: #F2B84B;\n  animation: none;\n}\n\n[data-revealed] .design .flip-mark {\n  opacity: 1;\n  transform: translate(-50%, -50%) rotate(225deg) scale(1);\n}\n\n[data-revealed] .design .grip,[data-revealed] .design .stripe,[data-revealed] .design .truck,[data-revealed] .design .wheel {\n  opacity: 0;\n}\n\n.design .skateboard:hover .deck {\n  animation-play-state: paused;\n}\n\n@keyframes coast {\n  0%, 100% { translate: 0 0; }\n  50% { translate: 0 -5px; }\n}\n\n@media (max-width: 360px) {\n  .design {\n    gap: 13px;\n    padding-top: 25px;\n  }\n  .design .headline {\n    font-size: 42px;\n  }\n  .design .skateboard {\n    height: 176px;\n  }\n  .design .deck {\n    height: 152px;\n  }\n}\n\n@media (prefers-reduced-motion: reduce) {\n  .design .deck,.design .flip-mark {\n    animation: none;\n    transition-duration: 1ms;\n  }\n}",
+    "fonts": [
+      "Fraunces",
+      "Manrope"
+    ],
+    "palette": {
+      "ground": "#F4F0E4",
+      "ink": "#183936",
+      "accent": "#D9573B"
+    }
+  },
+  "lines": [
+    "Still my favourite troublemaker."
+  ],
+  "closing": "Em",
+  "reveal": "Sea-side skate lessons: still rolling.",
+  "hint": "Tap the board to flip it over.",
+  "replay": "Replay",
+  "language": "en"
+}

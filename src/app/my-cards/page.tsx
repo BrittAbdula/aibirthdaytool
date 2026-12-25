@@ -1,201 +1,113 @@
+import { Prisma } from '@prisma/client'
+import { replyLabel } from '@/lib/card-replies'
 import { auth } from '@/auth'
 import { Metadata } from "next"
-import { redirect } from 'next/navigation'
+import GalleryHeader from '@/components/gallery/GalleryHeader'
+import SignedOut from '@/components/my-cards/SignedOut'
+import { cardSource, groupPeople, mailSummary } from '@/lib/my-cards'
 import { prisma } from '@/lib/prisma'
-import { Button } from '@/components/ui/button'
-import Link from 'next/link'
 import { MyCardsClient } from './my-cards-client'
+import type { ApiLogEntry, EditedCardEntry } from './types'
 
 export const metadata: Metadata = {
   title: "My Cards Collection | MewTruCard",
   description: "Access your personalized greeting card collection, view your previously sent cards, and manage your AI-generated greeting cards all in one convenient dashboard. Create, edit, and share your special memories.",
 };
 
-interface ApiLogEntry {
-  id: number;
-  cardId: string;
-  cardType: string;
-  responseContent?: string | null;
-  timestamp: Date;
-  r2Url: string | null;
-}
-
-interface EditedCardEntry {
-  id: string;
-  cardType: string | null;
-  r2Url: string | null;
-  editedContent?: string | null;
-  model?: string | null;
-  relationship?: string | null;
-  recipientName: string | null;
-  customUrl: string | null;
-  message: string | null;
-  createdAt: Date;
-  opened?: boolean;
-  momentAnswered?: boolean;
-}
-
-interface RecipientRelationship {
-  relationship: string;
-  recipientName: string;
-  senderName: string | null;
-  lastSentDate: Date;
-  cardCount: number;
+function textField(value: unknown, key: string): string | undefined {
+  const field = value && typeof value === 'object' ? (value as Record<string, unknown>)[key] : undefined
+  return typeof field === 'string' && field.trim() ? field.trim() : undefined
 }
 
 export default async function MyCardsPage() {
   const session = await auth()
 
   if (!session?.user?.id) {
-    return (
-      <div className="min-h-screen flex flex-col items-center justify-center bg-gradient-to-b from-white via-purple-50 to-white">
-        <div className="text-center space-y-6">
-          <h1 className="text-3xl sm:text-4xl font-bold">
-            <span className="bg-clip-text text-transparent bg-gradient-to-r from-purple-600 to-pink-600">
-              Sign in to Store and View Your Cards
-            </span>
-          </h1>
-          <p className="text-gray-600 max-w-md mx-auto">
-            Access your personalized card collection and continue creating beautiful memories
-          </p>
-          <Button asChild className="bg-[#FFC0CB] text-[#4A4A4A] hover:bg-[#FFD1DC]">
-            <Link href="/api/auth/signin">Sign In with Google</Link>
-          </Button>
-        </div>
-      </div>
-    )
+    return <div className="min-h-screen bg-[#FFF8F6] text-[#202A3D]"><SignedOut /></div>
   }
 
-  const [generatedCardsData, sentCardsData, recipientRelationshipsData] = await Promise.all([
+  const userId = session.user.id
+  const [generatedCardsData, sentCardsData, recipientRows] = await Promise.all([
     prisma.apiLog.findMany({
-      where: {
-        userId: session.user.id
-      },
-      orderBy: {
-        timestamp: 'desc'
-      },
+      where: { userId },
+      orderBy: { timestamp: 'desc' },
       take: 100,
       select: {
         id: true,
         cardId: true,
         cardType: true,
         timestamp: true,
+        status: true,
+        responseContent: true,
+        errorMessage: true,
         r2Url: true,
+        userInputs: true,
+        editedCards: { where: { userId, deleted: false }, select: { id: true }, take: 1 },
       }
     }),
     prisma.editedCard.findMany({
-      where: {
-        userId: session.user.id,
-      },
-      orderBy: {
-        createdAt: 'desc'
-      },
+      where: { userId, deleted: false },
+      orderBy: { createdAt: 'desc' },
       take: 100,
       select: {
         id: true,
         cardType: true,
         r2Url: true,
+        editedContent: true,
         model: true,
         relationship: true,
         recipientName: true,
+        senderName: true,
         customUrl: true,
         message: true,
         createdAt: true,
-        originalCardId: true,
         momentResponse: true,
       }
     }),
     prisma.editedCard.findMany({
-      where: {
-        userId: session.user.id,
-        relationship: {
-          not: null
-        },
-        recipientName: {
-          not: null
-        }
-      },
-      select: {
-        relationship: true,
-        recipientName: true,
-        senderName: true,
-        createdAt: true
-      },
-      orderBy: {
-        createdAt: 'desc'
-      }
+      where: { userId, deleted: false, relationship: { not: null }, recipientName: { not: null } },
+      select: { relationship: true, recipientName: true, senderName: true, createdAt: true },
+      orderBy: { createdAt: 'desc' }
     })
   ])
 
-  const generatedCards: ApiLogEntry[] = generatedCardsData.map(card => ({ ...card, id: Number(card.id), timestamp: card.timestamp, r2Url: card.r2Url }))
-
-  // "They opened it" status: recipient_view actions are recorded against the
-  // original card id when someone lands on /to/[cardId]
-  const sentOriginalCardIds = Array.from(new Set(sentCardsData.map(card => card.originalCardId).filter(Boolean)))
-  const viewedActions = sentOriginalCardIds.length > 0
-    ? await prisma.userAction.findMany({
-        where: {
-          action: 'recipient_view',
-          cardId: { in: sentOriginalCardIds }
-        },
-        select: { cardId: true },
-        distinct: ['cardId']
-      })
-    : []
-  const viewedCardIds = new Set(viewedActions.map(action => action.cardId))
-
-  const sentCards: EditedCardEntry[] = sentCardsData.map(({ originalCardId, momentResponse, ...card }) => ({
+  // Card markup can be long, so it only travels when there is no uploaded picture to show.
+  const generatedCards: ApiLogEntry[] = generatedCardsData.map(({ userInputs, editedCards, responseContent, ...card }) => ({
     ...card,
-    model: card.model,
-    createdAt: card.createdAt,
-    relationship: card.relationship,
-    recipientName: card.recipientName,
-    customUrl: card.customUrl,
-    message: card.message,
-    opened: viewedCardIds.has(originalCardId),
-    momentAnswered: Boolean(momentResponse)
+    id: Number(card.id),
+    responseContent: card.r2Url ? null : responseContent,
+    recipientName: textField(userInputs, 'recipientName'),
+    shared: editedCards.length > 0,
   }))
-  
-  // 处理关系和收件人数据 - 在应用层分组
-  const recipientMap = new Map<string, RecipientRelationship>()
-  
-  recipientRelationshipsData.forEach(item => {
-    if (item.relationship && item.recipientName) {
-      const key = `${item.relationship}-${item.recipientName}`
-      
-      if (recipientMap.has(key)) {
-        const existing = recipientMap.get(key)!
-        existing.cardCount += 1
-        if (item.createdAt > existing.lastSentDate) {
-          existing.lastSentDate = item.createdAt
-          existing.senderName = item.senderName
-        }
-      } else {
-        recipientMap.set(key, {
-          relationship: item.relationship,
-          recipientName: item.recipientName,
-          senderName: item.senderName,
-          lastSentDate: item.createdAt,
-          cardCount: 1
-        })
-      }
-    }
-  })
-  
-  const recipientRelationships: RecipientRelationship[] = Array.from(recipientMap.values())
-    .sort((a, b) => b.lastSentDate.getTime() - a.lastSentDate.getTime())
+
+  // The same template may have thousands of distinct share links.
+  const shareIds = sentCardsData.map(card => card.id)
+  const viewed = shareIds.length ? await prisma.$queryRaw<{ shareId: string }[]>(Prisma.sql`
+    SELECT DISTINCT metadata->>'shareId' AS "shareId"
+    FROM "MonetizationEvent"
+    WHERE "eventType" = 'recipient_opened' AND "userId" IS DISTINCT FROM ${userId}
+      AND metadata->>'shareId' IN (${Prisma.join(shareIds)})
+  `) : []
+  const viewedCardIds = new Set(viewed.map(row => row.shareId))
+
+  const sentCards: EditedCardEntry[] = sentCardsData.map(({ momentResponse, editedContent, ...card }) => ({
+    ...card,
+    r2Url: cardSource({ r2Url: card.r2Url, responseContent: editedContent }) || null,
+    opened: viewedCardIds.has(card.id),
+    reply: replyLabel(momentResponse),
+    repliedAt: textField(momentResponse, 'answeredAt'),
+  }))
+
+  const people = groupPeople(recipientRows)
 
   return (
-    <div className="min-h-screen bg-gradient-to-b from-white via-purple-50 to-white py-8">
-      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-        <h1 className="text-2xl font-bold text-gray-900 mb-6">My Cards</h1>
-        <MyCardsClient 
-          initialGeneratedCards={generatedCards}
-          initialSentCards={sentCards}
-          initialRecipientRelationships={recipientRelationships}
-          userId={session.user.id}
-        />
-      </div>
-    </div>
+    <main className="min-h-screen bg-[#FFF8F6] text-[#202A3D]">
+      <GalleryHeader title="My cards">{mailSummary(people.length, sentCards)}</GalleryHeader>
+      <MyCardsClient
+        initialGeneratedCards={generatedCards}
+        initialSentCards={sentCards}
+        initialRecipientRelationships={people}
+      />
+    </main>
   )
 }

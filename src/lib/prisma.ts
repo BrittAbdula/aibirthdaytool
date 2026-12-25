@@ -1,7 +1,19 @@
 import { PrismaClient } from '@prisma/client'
 import { PrismaNeon, PrismaNeonHTTP } from '@prisma/adapter-neon'
+import { getCloudflareContext } from '@opennextjs/cloudflare'
+import { neonConfig } from '@neondatabase/serverless'
 
 const globalForPrisma = global as unknown as { prisma: PrismaClient }
+const requestClients = new WeakMap<object, PrismaClient>()
+
+// Create the deadline per query, never at client/module initialization time.
+neonConfig.fetchFunction = (input: RequestInfo | URL, init?: RequestInit) => {
+  const deadline = AbortSignal.timeout(15_000)
+  return fetch(input, {
+    ...init,
+    signal: init?.signal ? AbortSignal.any([init.signal, deadline]) : deadline,
+  })
+}
 
 function getConnectionString(): string {
   const connectionString = process.env.DATABASE_URL
@@ -13,9 +25,8 @@ function getConnectionString(): string {
 }
 
 function createPrismaClient(): PrismaClient {
-  // Cloudflare Workers reuse modules across requests, but WebSocket pools are
-  // bound to the request that created them. HTTP queries keep this singleton
-  // free of cross-request I/O objects.
+  // HTTP avoids cross-request sockets; the Prisma engine must also belong to
+  // one request so its initialization promises cannot outlive that request.
   return new PrismaClient({
     adapter: new PrismaNeonHTTP(getConnectionString(), {}),
     log: process.env.NODE_ENV === 'development' ? ['query'] : [],
@@ -30,8 +41,31 @@ export function createTransactionalPrismaClient(): PrismaClient {
   })
 }
 
-export const prisma =
-  globalForPrisma.prisma ||
-  createPrismaClient()
+function getPrismaClient(): PrismaClient {
+  let context: object | undefined
+  try {
+    context = getCloudflareContext().ctx
+  } catch {
+    // Build workers and Node scripts do not have a Cloudflare request context.
+  }
 
-if (process.env.NODE_ENV !== 'production') globalForPrisma.prisma = prisma
+  if (context) {
+    let client = requestClients.get(context)
+    if (!client) {
+      client = createPrismaClient()
+      requestClients.set(context, client)
+    }
+    return client
+  }
+
+  return globalForPrisma.prisma ??= createPrismaClient()
+}
+
+// Keep existing call sites while resolving the client inside the active request.
+export const prisma = new Proxy({} as PrismaClient, {
+  get(_target, property) {
+    const client = getPrismaClient()
+    const value = Reflect.get(client, property, client)
+    return typeof value === 'function' ? value.bind(client) : value
+  },
+})

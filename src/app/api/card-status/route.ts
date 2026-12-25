@@ -2,11 +2,10 @@ import { NextResponse } from 'next/server';
 import { auth } from '@/auth';
 import { prisma } from '@/lib/prisma';
 import { uploadVideoToR2, uploadToCloudflareImages } from '@/lib/r2';
-import { SEEDANCE_VIDEO_MODEL, requestSeedanceVideoStatus } from '@/lib/seedance-video';
-import { WAN_VIDEO_MODEL, requestWanVideoStatus } from '@/lib/wan-video';
-import { GPT_IMAGE_2_EDIT_MODEL, GPT_IMAGE_2_MODEL, LEGACY_GPT_IMAGE_2_MODEL, requestGptImage2Status } from '@/lib/gpt-image-2';
+import { LEGACY_GPT_IMAGE_2_MODEL } from '@/lib/gpt-image-2';
 import { getRetryAfterSeconds, isTerminalCardStatus } from '@/lib/card-status';
-import { Prisma } from '@prisma/client';
+import { updateGeneration as updateCardIfNotTerminal } from '@/lib/generation-billing';
+import { ASYNC_GENERATION_MODELS, syncGeneration } from '@/lib/sync-generation';
 
 export const dynamic = 'force-dynamic';
 export const revalidate = 0;
@@ -37,18 +36,6 @@ async function getResponseContent(cardId: string) {
   return content?.responseContent || '';
 }
 
-async function updateCardIfNotTerminal(cardId: string, data: Prisma.ApiLogUpdateManyMutationInput) {
-  await prisma.apiLog.updateMany({
-    where: {
-      cardId,
-      status: {
-        notIn: ['completed', 'failed'],
-      },
-    },
-    data,
-  });
-}
-
 export async function GET(request: Request) {
   try {
     const session = await auth();
@@ -75,6 +62,7 @@ export async function GET(request: Request) {
         errorMessage: true,
         promptVersion: true,
         taskId: true,
+        refundedAt: true,
       },
     });
 
@@ -93,6 +81,7 @@ export async function GET(request: Request) {
         responseContent,
         isError: card.isError,
         errorMessage: card.errorMessage,
+        refunded: Boolean(card.refundedAt),
       }));
     }
     // console.log('gpt4o-image-------card', card);
@@ -114,94 +103,13 @@ export async function GET(request: Request) {
       }));
     }
 
-    if (card.promptVersion === GPT_IMAGE_2_MODEL || card.promptVersion === GPT_IMAGE_2_EDIT_MODEL) {
-      if (!card.taskId) {
-        const response = NextResponse.json({
-          status: card.status,
-          r2Url: card.r2Url || '',
-          responseContent: card.r2Url ? '' : await getResponseContent(cardId),
-          isError: card.isError,
-          errorMessage: card.errorMessage || 'Missing gpt-image-2 taskId',
-        });
-
-        return applyNoStoreHeaders(response);
-      }
-
-      try {
-        const imageData = await requestGptImage2Status(card.taskId);
-
-        if (imageData.status === 'completed') {
-          if (!imageData.imageUrl) {
-            const errorMessage = 'GPT Image 2 completed without image URL';
-            await updateCardIfNotTerminal(cardId, {
-              status: 'failed',
-              isError: true,
-              errorMessage,
-              tokensUsed: imageData.tokensUsed,
-            });
-
-            const response = NextResponse.json({
-              status: 'failed',
-              r2Url: '',
-              responseContent: '',
-              errorMessage,
-            });
-
-            return applyNoStoreHeaders(response);
-          }
-
-          let outUrl = imageData.imageUrl;
-          try {
-            const uploadedUrl = await uploadToCloudflareImages(imageData.imageUrl);
-            outUrl = uploadedUrl || imageData.imageUrl;
-          } catch {
-            outUrl = imageData.imageUrl;
-          }
-
-          await updateCardIfNotTerminal(cardId, {
-            status: 'completed',
-            isError: false,
-            r2Url: outUrl,
-            tokensUsed: imageData.tokensUsed,
-          });
-
-          const response = NextResponse.json({
-            status: 'completed',
-            r2Url: outUrl,
-            responseContent: '',
-            progress: 100,
-          });
-
-          return applyNoStoreHeaders(response);
-        }
-
-        if (imageData.status === 'failed') {
-          await updateCardIfNotTerminal(cardId, {
-            status: 'failed',
-            isError: true,
-            errorMessage: imageData.errorMessage || 'GPT Image 2 generation failed',
-            tokensUsed: imageData.tokensUsed,
-          });
-
-          const response = NextResponse.json({
-            status: 'failed',
-            r2Url: '',
-            responseContent: '',
-            errorMessage: imageData.errorMessage || 'GPT Image 2 generation failed',
-          });
-
-          return applyNoStoreHeaders(response);
-        }
-
-        return processingResponse({
-          progress: imageData.progress,
-          message: `Image is being generated (${imageData.progress}%)`,
-        });
-      } catch (error) {
-        return processingResponse({
-          message: error instanceof Error ? error.message : 'GPT Image 2 is being generated',
-        });
-      }
+    if (['html', 'svg', ...ASYNC_GENERATION_MODELS].includes(card.promptVersion) || card.promptVersion.includes('seedance')) {
+      const updated = await syncGeneration(cardId);
+      return applyNoStoreHeaders(NextResponse.json({
+        status: updated.status, r2Url: updated.r2Url || '', responseContent: '',
+        isError: updated.isError, errorMessage: updated.errorMessage,
+        refunded: Boolean(updated.refundedAt),
+      }), isTerminalCardStatus(updated.status) ? undefined : getRetryAfterSeconds(30000));
     }
 
     if(card.promptVersion === 'gpt4o-image'){
@@ -303,60 +211,6 @@ export async function GET(request: Request) {
 
       // processing
       return processingResponse();
-    }
-
-    // New Wan tasks and previously submitted Seedance tasks use different status APIs.
-    if (card.promptVersion === WAN_VIDEO_MODEL || card.promptVersion === SEEDANCE_VIDEO_MODEL || card.promptVersion?.includes('seedance')) {
-      try {
-        const videoData = card.promptVersion === WAN_VIDEO_MODEL
-          ? await requestWanVideoStatus(card.taskId || '')
-          : await requestSeedanceVideoStatus(card.taskId || '');
-
-        if (videoData.status === 'completed') {
-          if (videoData.videoUrl) {
-            const r2Url = await uploadVideoToR2(videoData.videoUrl, card.taskId || '');
-            await updateCardIfNotTerminal(cardId, {
-              status: 'completed',
-              r2Url,
-              tokensUsed: videoData.tokensUsed,
-            });
-
-            const response = NextResponse.json({
-              status: 'completed',
-              r2Url,
-              responseContent: '',
-              progress: 100,
-            });
-
-            return applyNoStoreHeaders(response);
-          }
-        }
-
-        if (videoData.status === 'failed') {
-          await updateCardIfNotTerminal(cardId, {
-            status: 'failed',
-            errorMessage: videoData.errorMessage || 'Video generation failed',
-          });
-
-          const response = NextResponse.json({
-            status: 'failed',
-            r2Url: '',
-            responseContent: '',
-            errorMessage: videoData.errorMessage || 'Video generation failed',
-          });
-
-          return applyNoStoreHeaders(response);
-        }
-
-        return processingResponse({
-          progress: videoData.progress,
-          message: `Video is being generated (${videoData.progress}%)`,
-        });
-      } catch (error) {
-        return processingResponse({
-          message: error instanceof Error ? error.message : 'Video is being generated',
-        });
-      }
     }
 
     // Handle HM video generation status

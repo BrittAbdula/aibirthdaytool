@@ -194,6 +194,9 @@ const playfulSorry = read({
 });
 assert.equal(playfulSorry.register, 'playful-apology');
 assert.equal(playfulSorry.signals.language, 'Hinglish');
+assert.equal(read({ cardType: 'sorry', goal: 'heard', relationshipVibe: 'Playful' }).register, 'gentle-repair');
+assert.equal(read({ cardType: 'sorry', goal: 'fun' }).brief.goal, undefined);
+assert.equal(read({ cardType: 'birthday', goal: 'fun' }).brief.goal, 'fun');
 
 const steadySorry = read({
   cardType: 'sorry',

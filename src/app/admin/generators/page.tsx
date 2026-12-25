@@ -1,5 +1,6 @@
 'use client'
 
+import Link from 'next/link'
 import { useState, useEffect } from 'react'
 import { Loader2, Edit, Trash2 } from 'lucide-react'
 import { Button } from '@/components/ui/button'
@@ -209,6 +210,7 @@ export default function AdminGeneratorsPage() {
       <h1 className="mb-6 text-3xl font-bold">
         Generator Management
       </h1>
+      <Link className="mb-4 inline-block text-blue-700 underline" href="/stats?tab=models">免费模型实验与付费率</Link>
       
       <Tabs 
         value={activeTab} 

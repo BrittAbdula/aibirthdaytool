@@ -1,0 +1,23 @@
+<style>
+:root{--ground:#251c27;--ink:#fff0ea;--accent:#f29ab6;--accent2:#9d5877}
+main.card{background:var(--ground);color:var(--ink);padding:34px 30px 28px;display:flex;flex-direction:column;gap:20px;font-family:'Manrope',sans-serif}
+main.card:before{content:'';position:absolute;inset:13px;border:1px solid color-mix(in srgb,var(--accent) 30%,var(--ground));pointer-events:none}
+h1,p{margin:0}h1{font:400 clamp(40px,13.5cqw,51px)/1.02 'DM Serif Display',serif;letter-spacing:-.03em;color:var(--accent);text-wrap:balance}
+.letter{font-size:15px;line-height:1.65;max-width:28ch}.envelope-space{flex:1;min-height:144px;display:grid;place-items:center}
+.envelope{width:180px;height:126px;background:none;border:0;position:relative;cursor:pointer;touch-action:none;perspective:600px}
+.paper{position:absolute;inset:9px 0;background:var(--accent2);border:1px solid var(--accent);border-radius:2px;box-shadow:0 8px 20px #0002}
+.paper:before{content:'';position:absolute;inset:0;background:linear-gradient(32deg,transparent 49%,var(--accent) 50%,transparent 51%),linear-gradient(-32deg,transparent 49%,var(--accent) 50%,transparent 51%);opacity:.55}
+.flap{position:absolute;left:0;right:0;top:9px;height:62px;background:var(--accent);clip-path:polygon(0 0,100% 0,50% 100%);transform-origin:50% 0;transition:transform 1s;backface-visibility:hidden}
+.seal{position:absolute;left:73px;top:50px;width:35px;height:35px;border-radius:50%;background:var(--ground);border:1px solid var(--accent);display:grid;place-items:center;transform:scale(calc(1 + var(--hold,0)*.15));transition:opacity .4s}
+.heart{width:11px;height:11px;background:var(--accent);transform:rotate(-45deg);position:relative}.heart:before,.heart:after{content:'';position:absolute;width:11px;height:11px;border-radius:50%;background:var(--accent)}.heart:before{top:-5px;left:0}.heart:after{left:5px;top:0}
+.envelope[data-done] .flap{transform:rotateX(170deg)}.envelope[data-done] .seal{opacity:0}.envelope:focus-visible{outline:1px dashed var(--accent);outline-offset:6px}
+.spark{font:400 23px/1.2 'DM Serif Display',serif;min-height:40px;opacity:0;transform:translateY(6px);transition:opacity .8s,transform .8s}html[data-revealed] .spark{opacity:1;transform:none}
+.closing{font-size:14px;line-height:1.4;padding-top:4px}h1{animation:arrive 1s both}.letter{animation:arrive 1s .15s both}.envelope-space{animation:arrive 1.2s .3s both}@keyframes arrive{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:none}}
+</style>
+<main class="card">
+  <h1 data-slot="headline">You feel like home.</h1>
+  <p class="letter" data-slot="line-1">You make an ordinary Tuesday feel like somewhere I want to stay.</p>
+  <div class="envelope-space"><button type="button" class="envelope" data-act="hold" data-ms="1400" data-hint="hold this little letter" data-haptic="beat" aria-label="Hold to open your love letter"><span class="paper" aria-hidden="true"></span><span class="flap" aria-hidden="true"></span><span class="seal" aria-hidden="true"><span class="heart"></span></span></button></div>
+  <p class="spark">Same sofa. Same team.</p>
+  <p class="closing" data-slot="closing">All my love, R</p>
+</main>

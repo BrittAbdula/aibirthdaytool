@@ -2,7 +2,7 @@
 // Frontend-only style preset catalog with cost tiers and sample images.
 // Video is Premium only by product rule; presets indicate which formats they support.
 
-export type OutputFormat = 'svg' | 'image' | 'video';
+export type OutputFormat = 'svg' | 'html' | 'image' | 'video';
 
 // Per product requirement:
 // - For image/video generation, style uses a single prompt string (no positive/negative split)

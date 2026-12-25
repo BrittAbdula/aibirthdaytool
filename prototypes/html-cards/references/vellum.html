@@ -1,0 +1,19 @@
+<style>
+:root{--ground:#293a63;--ink:#f3e9b5;--accent:#f0cc76;--accent2:#a6b5c9}
+main.card{background:var(--ground);color:var(--ink);padding:34px 30px 28px;display:flex;flex-direction:column;gap:22px;font-family:'Manrope',sans-serif}
+h1,p{margin:0}h1{font:400 clamp(43px,14.5cqw,54px)/1.03 'Instrument Serif',serif;letter-spacing:-.025em;max-width:100%;text-wrap:balance}
+.letter{font-size:16px;line-height:1.7;max-width:26ch}.window-space{flex:1;min-height:140px;display:grid;place-items:center}
+.window{position:relative;width:136px;height:155px;border:1px solid color-mix(in srgb,var(--ink) 50%,var(--ground));border-radius:70px 70px 0 0;background:linear-gradient(150deg,color-mix(in srgb,var(--accent2) 15%,var(--ground)),var(--ground));cursor:pointer;color:var(--ink);overflow:hidden;touch-action:manipulation}
+.window:before{content:'';position:absolute;left:50%;top:0;bottom:0;width:1px;background:color-mix(in srgb,var(--ink) 40%,var(--ground))}.window:after{content:'';position:absolute;left:0;right:0;top:56%;height:1px;background:color-mix(in srgb,var(--ink) 40%,var(--ground))}
+.sun{position:absolute;left:22px;top:35px;width:22px;height:22px;border-radius:50%;background:var(--accent);opacity:.5;transition:opacity 1s,transform 1s}.window[data-done] .sun{opacity:1;transform:translateY(-8px)}
+.cup{position:absolute;bottom:11px;left:43px;width:37px;height:26px;background:var(--ink);border-radius:2px 2px 12px 12px}.cup:after{content:'';position:absolute;right:-10px;top:2px;width:14px;height:15px;border:2px solid var(--ink);border-radius:50%}.steam{position:absolute;left:10px;top:-24px;width:12px;height:17px;border-left:1px solid var(--accent2);border-radius:50%;animation:steam 6s ease-in-out infinite}
+.spark{font:400 23px/1.25 'Instrument Serif',serif;min-height:40px;opacity:0;transform:translateY(5px);transition:opacity 1s,transform 1s}html[data-revealed] .spark{opacity:1;transform:none}.closing{font-size:14px;line-height:1.4;padding-top:8px}
+.window:focus-visible{outline:1px dashed var(--ink);outline-offset:6px}h1{animation:arrive 1.2s both}.letter{animation:arrive 1.2s .18s both}.window-space{animation:arrive 1.3s .35s both}@keyframes arrive{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}@keyframes steam{50%{opacity:.3;transform:translateY(-5px)}}
+</style>
+<main class="card">
+  <h1 data-slot="headline">Still you. Always you.</h1>
+  <p class="letter" data-slot="line-1">I love the little life we are making together.</p>
+  <div class="window-space"><button type="button" class="window" data-act="tap" data-hint="a little morning light" data-haptic="soft" aria-label="Let the morning light in"><span class="sun" aria-hidden="true"></span><span class="cup" aria-hidden="true"><span class="steam"></span></span></button></div>
+  <p class="spark">Sunday coffee. Our window.</p>
+  <p class="closing" data-slot="closing">Always, Alex</p>
+</main>

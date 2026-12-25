@@ -32,6 +32,7 @@ export interface GptImage2Result {
 }
 
 export interface NormalizedGptImage2Status {
+  creditsConsumed?: number;
   status: 'processing' | 'completed' | 'failed';
   imageUrl: string;
   progress: number;
@@ -135,6 +136,7 @@ export async function requestGptImage2Status(
       Authorization: `Bearer ${apiKey}`,
     },
     cache: 'no-store',
+    signal: AbortSignal.timeout(15000),
   });
 
   if (!response.ok) {
@@ -152,7 +154,9 @@ export function normalizeGptImage2Status(data: any): NormalizedGptImage2Status {
   const record = data?.data || data || {};
   const state = String(record?.state || record?.status || '').toLowerCase();
   const imageUrl = getFirstResultUrl(record);
-  const tokensUsed = Number(record?.creditsConsumed || record?.credits_consumed || 0);
+  const reportedCredits = record?.creditsConsumed ?? record?.credits_consumed;
+  const creditsConsumed = reportedCredits != null ? Number(reportedCredits) : undefined;
+  const tokensUsed = creditsConsumed ?? 0;
   const rawProgress = parseProgress(record?.progress);
 
   if (state === 'success') {
@@ -160,6 +164,7 @@ export function normalizeGptImage2Status(data: any): NormalizedGptImage2Status {
       status: 'completed',
       imageUrl,
       progress: 100,
+      creditsConsumed,
       tokensUsed,
       raw: data,
     };
@@ -170,6 +175,7 @@ export function normalizeGptImage2Status(data: any): NormalizedGptImage2Status {
       status: 'failed',
       imageUrl: '',
       progress: rawProgress,
+      creditsConsumed,
       tokensUsed,
       errorMessage: String(record?.failMsg || record?.errorMessage || record?.failCode || 'GPT Image 2 generation failed'),
       raw: data,

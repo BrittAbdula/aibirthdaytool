@@ -6,6 +6,11 @@
   "compatibility_flags": ["nodejs_compat"],
   "workers_dev": true,
   "preview_urls": true,
+  "durable_objects": {
+    "bindings": [{ "name": "NEXT_CACHE_DO_QUEUE", "class_name": "DOQueueHandler" }]
+  },
+  "migrations": [{ "tag": "isr-queue-v1", "new_sqlite_classes": ["DOQueueHandler"] }],
+  "queues": {"producers": [{"queue": "mewtrucard-animated-preview", "binding": "ANIMATED_GENERATIONS"}], "consumers": [{"queue": "mewtrucard-animated-preview", "max_batch_size": 1, "max_batch_timeout": 1, "max_retries": 3, "retry_delay": 60}]},
   "observability": {
     "enabled": true
   },
@@ -14,6 +19,8 @@
     "binding": "ASSETS"
   },
   "vars": {
+    "NEXT_CACHE_DO_QUEUE_MAX_REVALIDATION": "2",
+    "NEXT_CACHE_DO_QUEUE_REVALIDATION_TIMEOUT_MS": "15000",
     "CF_ACCOUNT_ID": "e2bf13917f6dff565f6357f7237ce9fa",
     "NEXT_PUBLIC_BASE_URL": "https://mewtrucard-preview.auroroa.workers.dev/",
     "NEXT_PUBLIC_SITE_URL": "https://mewtrucard-preview.auroroa.workers.dev/",
@@ -47,8 +54,13 @@
   "env": {
     "production": {
       "name": "mewtrucard",
+      "triggers": {"crons": ["*/5 * * * *"]},
+      "queues": {"producers": [{"queue": "mewtrucard-animated", "binding": "ANIMATED_GENERATIONS"}], "consumers": [{"queue": "mewtrucard-animated", "max_batch_size": 1, "max_batch_timeout": 1, "max_retries": 3, "retry_delay": 60}]},
       "workers_dev": false,
       "preview_urls": false,
+      "durable_objects": {
+        "bindings": [{ "name": "NEXT_CACHE_DO_QUEUE", "class_name": "DOQueueHandler" }]
+      },
       "routes": [
         {
           "pattern": "mewtrucard.com",
@@ -60,6 +72,8 @@
         }
       ],
       "vars": {
+        "NEXT_CACHE_DO_QUEUE_MAX_REVALIDATION": "2",
+        "NEXT_CACHE_DO_QUEUE_REVALIDATION_TIMEOUT_MS": "15000",
         "CF_ACCOUNT_ID": "e2bf13917f6dff565f6357f7237ce9fa",
         "NEXT_PUBLIC_BASE_URL": "https://mewtrucard.com/",
         "NEXT_PUBLIC_SITE_URL": "https://mewtrucard.com/",

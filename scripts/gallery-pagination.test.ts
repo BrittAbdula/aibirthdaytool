@@ -62,7 +62,9 @@ for (const file of retiredGalleryClients) {
 
 // Cards reserve a fixed frame so appending a page cannot reflow the grid.
 const cardSource = readSource('src/components/gallery/GalleryCard.tsx');
-assert.match(cardSource, /aspect-\[5\/7\]/, 'gallery cards should reserve a fixed aspect ratio frame');
+// Each place on a shelf holds its size before the picture loads; the picture is sized to that place, never the reverse.
+assert.match(readSource('src/components/gallery/gallery.css'), /\.shelf-card \{[^}]*aspect-ratio: 5 \/ 7;/, 'shelf places should reserve a fixed frame');
+assert.match(readSource('src/components/card-picture.css'), /\.card-box \{[^}]*container-type: size;/, 'pictures should not resize their box');
 assert.doesNotMatch(
   cardSource,
   /columns-\d/,

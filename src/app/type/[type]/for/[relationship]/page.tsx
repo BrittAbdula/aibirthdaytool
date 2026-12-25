@@ -3,6 +3,7 @@ import { Suspense } from 'react'
 import Link from 'next/link'
 import { GalleryBrowser } from '@/components/gallery/GalleryBrowser'
 import { GalleryBrowserSkeleton } from '@/components/gallery/GalleryBrowserSkeleton'
+import GalleryHeader from '@/components/gallery/GalleryHeader'
 import GalleryComboLinkSection from '@/components/gallery/GalleryComboLinkSection'
 import { CardType } from '@/lib/card-config'
 import GuidanceGridSection from '@/components/eeat/GuidanceGridSection'
@@ -131,34 +132,22 @@ export default async function TypeRelationshipPage({ params }: Props) {
         <JsonLd data={buildItemListSchema(`More ${cardTypeLabel} galleries`, relatedSchemaLinks)} />
       )}
 
-      <header className="border-b border-[#F1D6DF]/70 bg-[#FFF8F6]">
-        <div className="mx-auto max-w-7xl px-4 py-10 sm:px-6 lg:px-8 lg:py-14">
-          <p className="text-sm font-semibold uppercase tracking-[0.22em] text-primary">Gallery</p>
-          <h1 className="mt-3 font-serif text-4xl font-semibold leading-tight sm:text-5xl">
-            {cardTypeLabel} cards for {relationshipLabel.toLowerCase()}
-          </h1>
-          <p className="mt-4 max-w-2xl text-base leading-7 text-[#596174] sm:text-lg">
-            Public {cardTypeLabel.toLowerCase()} card ideas made for a {relationshipLabel.toLowerCase()}. Pick the tone
-            you like, then make your own shareable card in a few steps.
-          </p>
-          <div className="mt-6 flex flex-col gap-3 sm:flex-row">
-            <Link
-              href={generatorHref}
-              className="inline-flex min-h-11 items-center justify-center rounded-full bg-primary px-6 text-sm font-semibold text-white shadow-sm transition-all hover:-translate-y-0.5 hover:bg-primary/90 hover:shadow-md"
-            >
-              Make a {cardTypeLabel.toLowerCase()} card for {relationshipLabel.toLowerCase()}
-            </Link>
-            <Link
-              href={`/type/${type}/`}
-              className="inline-flex min-h-11 items-center justify-center rounded-full border border-[#F1D6DF] bg-white px-6 text-sm font-semibold text-[#202A3D] transition-colors hover:border-primary/40 hover:bg-[#FFF1F5]"
-            >
-              All {cardTypeLabel.toLowerCase()} cards
-            </Link>
-          </div>
-        </div>
-      </header>
+      <GalleryHeader
+        title={`${cardTypeLabel} cards for ${relationshipLabel.toLowerCase()}`}
+        actions={<>
+          <Link href={generatorHref} className="shelf-link">
+            Make a {cardTypeLabel.toLowerCase()} card for {relationshipLabel.toLowerCase()}
+          </Link>
+          <Link href={`/type/${type}/`} className="font-semibold underline underline-offset-4">
+            All {cardTypeLabel.toLowerCase()} cards
+          </Link>
+        </>}
+      >
+        Public {cardTypeLabel.toLowerCase()} card ideas made for a {relationshipLabel.toLowerCase()}. Pick the tone
+        you like, then make your own shareable card in a few steps.
+      </GalleryHeader>
 
-      <div className="mx-auto max-w-7xl px-4 py-8 sm:px-6 lg:px-8 lg:py-10">
+      <div className="mx-auto max-w-7xl px-4 pb-16 sm:px-6 lg:px-8">
         <Suspense fallback={<GalleryBrowserSkeleton />}>
           <GalleryBrowser
             initialCards={initialCardsData}

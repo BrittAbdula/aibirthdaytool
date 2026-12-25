@@ -6,6 +6,7 @@ import { getCardConfig, getAllCardTypes } from "@/lib/card-config";
 import { getCuratedGeneratorSitemapSlugs } from "@/lib/generator-seo";
 import CardTypeBubbles from "@/components/CardTypeBubbles";
 import CardGenerator from "@/components/CardGenerator";
+import StudioFallback from "@/components/generator/StudioFallback";
 import SimpleCardGallery from '@/app/card-gallery/SimpleCardGallery'
 import { GalleryCardsResult, getFeaturedCardsServer } from '@/lib/cards';
 import GalleryComboLinkSection from "@/components/gallery/GalleryComboLinkSection";
@@ -246,75 +247,38 @@ export default async function CardGeneratorPage({ params }: CardGeneratorPagePro
             />
 
             <section className="border-b border-[#F1D6DF]/70 bg-[#FFF8F6]">
-                <div className="mx-auto max-w-7xl px-4 py-6 sm:px-6 sm:py-8 lg:px-8 lg:py-10">
-                    <div className="grid gap-8 lg:grid-cols-[minmax(280px,0.46fr)_minmax(0,0.9fr)] lg:items-start">
-                        <div className="pt-2 lg:sticky lg:top-24">
-                            <p className="text-sm font-semibold uppercase tracking-[0.24em] text-primary">
-                                {cardConfig.primaryIntent}
-                            </p>
-                            <h1 className="mt-4 max-w-3xl font-serif text-4xl font-semibold leading-tight text-[#202A3D] sm:text-5xl lg:text-6xl">
-                                {cardConfig.seoH1}
-                            </h1>
-                            <p className="mt-5 max-w-2xl text-base leading-7 text-[#525B70] sm:text-lg sm:leading-8">
-                                {cardConfig.seoIntro}
-                            </p>
-
-                            <dl className="mt-6 hidden gap-3 lg:grid" aria-label={`${cardKeywordTitle} generator benefits`}>
-                                <div className="rounded-lg border border-[#F1D6DF] bg-white px-4 py-3">
-                                    <dt className="text-sm font-semibold text-[#202A3D]">Start faster</dt>
-                                    <dd className="mt-1 text-sm leading-6 text-[#6B7280]">The generator is first, so you can create before browsing examples.</dd>
-                                </div>
-                                <div className="rounded-lg border border-[#F1D6DF] bg-white px-4 py-3">
-                                    <dt className="text-sm font-semibold text-[#202A3D]">Personal by default</dt>
-                                    <dd className="mt-1 text-sm leading-6 text-[#6B7280]">Recipient, message, tone, and relationship context guide the draft.</dd>
-                                </div>
-                                <div className="rounded-lg border border-[#F1D6DF] bg-white px-4 py-3">
-                                    <dt className="text-sm font-semibold text-[#202A3D]">Share-ready</dt>
-                                    <dd className="mt-1 text-sm leading-6 text-[#6B7280]">Edit after generation, then download or send a card link.</dd>
-                                </div>
-                            </dl>
-
-                            <div className="mt-6 hidden rounded-xl border border-[#F1D6DF] bg-white px-4 py-4 shadow-sm lg:block">
-                                <p className="text-sm font-semibold uppercase tracking-[0.18em] text-primary">
-                                    Create flow
-                                </p>
-                                <ol className="mt-3 flex flex-wrap gap-2 text-sm font-semibold text-[#202A3D]" aria-label="Card creation steps">
-                                    <li className="rounded-full bg-[#FFF1F5] px-3 py-1">1. Recipient</li>
-                                    <li className="rounded-full bg-[#FFF1F5] px-3 py-1">2. Message</li>
-                                    <li className="rounded-full bg-[#FFF1F5] px-3 py-1">3. Generate</li>
-                                </ol>
-                                <p className="mt-3 text-sm leading-6 text-[#6B7280]">
-                                    The generator is the main path on this page. Need examples before writing?{" "}
-                                    <Link
-                                        href="#live-gallery"
-                                        className="font-semibold text-primary underline-offset-4 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/30"
-                                    >
-                                        Browse public ideas below
-                                    </Link>
-                                    .
-                                </p>
-                            </div>
-                        </div>
-
-                        <section id="generator" aria-label={`${cardKeywordTitle} generator`} className="scroll-mt-28">
-                            <Suspense
-                                fallback={
-                                    <div className="flex h-[560px] flex-col items-center justify-center space-y-4 rounded-xl border border-[#F1D6DF] bg-white">
-                                        <div className="h-12 w-12 animate-spin rounded-full border-b-2 border-t-2 border-warm-coral"></div>
-                                        <p className="text-gray-500">Loading the generator...</p>
-                                    </div>
-                                }
-                            >
-                                <CardGenerator
-                                    wishCardType={cardType}
-                                    initialCardId={''}
-                                    initialImgUrl={imageUrl}
-                                    cardConfig={cardConfig}
-                                    headingLevel="h2"
-                                />
-                            </Suspense>
-                        </section>
+                <div className="mx-auto grid max-w-7xl gap-x-14 gap-y-5 px-4 pb-10 pt-6 sm:px-6 sm:pt-8 lg:grid-cols-[1.25fr_1fr] lg:gap-y-8 lg:px-8 lg:pb-16 lg:pt-10">
+                    <div>
+                        <p className="text-xs font-semibold uppercase tracking-[0.2em] text-primary">
+                            {cardConfig.primaryIntent}
+                        </p>
+                        <h1 className="mt-3 font-serif text-[1.7rem] font-semibold leading-[1.1] tracking-[-0.02em] text-[#202A3D] [text-wrap:balance] sm:text-[2.25rem] lg:text-[2.9rem]">
+                            {cardConfig.seoH1}
+                        </h1>
                     </div>
+                    {/* On phones the maker comes straight after the title; the introduction follows it. */}
+                    <div className="order-3 max-w-xl self-end lg:order-none">
+                        <p className="text-base leading-7 text-[#525B70]">{cardConfig.seoIntro}</p>
+                        <p className="mt-2 text-sm text-[#525B70]">
+                            Need ideas first?{" "}
+                            <Link
+                                href="#live-gallery"
+                                className="font-semibold text-primary underline underline-offset-4 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/30"
+                            >
+                                Browse public {cardKeywordPluralLower}
+                            </Link>
+                        </p>
+                    </div>
+
+                    <section id="generator" aria-label={`${cardKeywordTitle} generator`} className="min-w-0 scroll-mt-28 lg:col-span-2">
+                        <Suspense fallback={<StudioFallback cardType={cardType} />}>
+                            <CardGenerator
+                                wishCardType={cardType}
+                                cardConfig={cardConfig}
+                                headingLevel="h2"
+                            />
+                        </Suspense>
+                    </section>
                 </div>
             </section>
 
@@ -345,14 +309,12 @@ export default async function CardGeneratorPage({ params }: CardGeneratorPagePro
                     <p className="mb-3 text-sm font-semibold uppercase tracking-[0.22em] text-primary">
                         Need ideas before you write?
                     </p>
-                    <h2 className="text-3xl sm:text-4xl font-bold text-center mb-4">
-                        <span className="bg-clip-text text-transparent bg-gradient-to-r from-warm-coral to-pink-600">
-                            {isBirthdayPage ? "Birthday card ideas" : `${cardKeywordTitle} ideas`}
-                        </span>
+                    <h2 className="text-3xl sm:text-4xl font-semibold text-center mb-4 text-[#202A3D]">
+                        {isBirthdayPage ? "Birthday card ideas" : `${cardKeywordTitle} ideas`}
                     </h2>
 
                     <div className="text-center mb-12">
-                        <p className="text-lg sm:text-xl text-gray-600 max-w-3xl mx-auto px-4 mb-6">
+                        <p className="text-base sm:text-lg text-[#525B70] max-w-3xl mx-auto px-4 mb-6">
                             Browse featured public {cardKeywordPluralLower} for tone, layout, and message inspiration,
                             then open the editor to create a version that fits your moment.
                         </p>
@@ -363,7 +325,7 @@ export default async function CardGeneratorPage({ params }: CardGeneratorPagePro
                             <div className="space-y-4">
                                 <div className="text-center">
                                     <div className="inline-flex items-center gap-2 text-gray-600">
-                                        <div className="animate-spin rounded-full h-5 w-5 border-t-2 border-purple-500"></div>
+                                        <div className="animate-spin rounded-full h-5 w-5 border-t-2 border-primary"></div>
                                         <span>Loading featured public {cardKeywordPluralLower}...</span>
                                     </div>
                                 </div>
@@ -396,7 +358,7 @@ export default async function CardGeneratorPage({ params }: CardGeneratorPagePro
 
                 {/* How to Create Section */}
                 <section className="mb-16 sm:mb-24">
-                    <h2 className="text-3xl sm:text-4xl font-bold text-center mb-4 text-[#202A3D]">
+                    <h2 className="text-3xl sm:text-4xl font-semibold text-center mb-4 text-[#202A3D]">
                         {isBirthdayPage ? "How to make a birthday card" : `How to make a ${cardKeywordLower}`}
                     </h2>
 
@@ -468,10 +430,8 @@ export default async function CardGeneratorPage({ params }: CardGeneratorPagePro
 
                 {cardConfig.why && (
                     <section className="mb-16 sm:mb-24">
-                        <h2 className="text-3xl sm:text-4xl font-bold text-center mb-4">
-                            <span className="bg-clip-text text-transparent bg-gradient-to-r from-warm-coral to-pink-600">
-                                Why this {cardKeywordLower} flow works
-                            </span>
+                        <h2 className="text-3xl sm:text-4xl font-semibold text-center mb-4 text-[#202A3D]">
+                            Why this {cardKeywordLower} flow works
                         </h2>
 
                         <p className="text-center text-gray-600 max-w-2xl mx-auto mb-12">
@@ -480,7 +440,7 @@ export default async function CardGeneratorPage({ params }: CardGeneratorPagePro
 
                         <div className="grid grid-cols-1 md:grid-cols-2 gap-6 max-w-4xl mx-auto mb-8">
                             {cardConfig.why.map((feature, index) => (
-                                <div key={index} className="bg-white p-6 rounded-lg shadow border border-pink-200 hover:shadow-lg transition-shadow">
+                                <div key={index} className="bg-white p-6 rounded-xl border border-[#F1D6DF]">
                                     <div className="flex items-start gap-3">
                                         <div className="w-8 h-8 bg-pink-100 rounded-full flex items-center justify-center flex-shrink-0 mt-1">
                                             <span className="text-pink-600 text-sm">✓</span>
@@ -491,7 +451,7 @@ export default async function CardGeneratorPage({ params }: CardGeneratorPagePro
                             ))}
                         </div>
 
-                        <div className="bg-gradient-to-r from-pink-50 via-white to-purple-50 p-8 rounded-xl max-w-4xl mx-auto">
+                        <div className="border border-[#F1D6DF] bg-[#FFF1F5] p-8 rounded-2xl max-w-4xl mx-auto">
                             <div className="text-center">
                                 <h3 className="text-xl font-semibold mb-4 text-gray-800">
                                     What you can do after generation
@@ -502,15 +462,15 @@ export default async function CardGeneratorPage({ params }: CardGeneratorPagePro
 
                                 <div className="grid grid-cols-1 md:grid-cols-2 gap-4 text-left">
                                     <div className="bg-white/70 p-4 rounded-lg">
-                                        <h4 className="font-semibold text-gray-800 mb-2">🎬 Dynamic Animations</h4>
+                                        <h4 className="font-semibold text-gray-800 mb-2">Animated and interactive</h4>
                                         <p className="text-sm text-gray-600">
-                                            Smooth transitions, particle effects, and motion graphics that bring your {cardKeywordPluralLower} to life.
+                                            Cards that move on their own, or wait for a tap to show a hidden line.
                                         </p>
                                     </div>
                                     <div className="bg-white/70 p-4 rounded-lg">
-                                        <h4 className="font-semibold text-gray-800 mb-2">🎨 Designer-Quality Artwork</h4>
+                                        <h4 className="font-semibold text-gray-800 mb-2">Still images</h4>
                                         <p className="text-sm text-gray-600">
-                                            Studio-level static images with pixel-perfect details and professional composition.
+                                            A single picture to save, print, or post anywhere.
                                         </p>
                                     </div>
                                 </div>
@@ -522,7 +482,7 @@ export default async function CardGeneratorPage({ params }: CardGeneratorPagePro
 
                 {/* Enhanced FAQ Section */}
                 <section className="mb-16 sm:mb-24 max-w-4xl mx-auto">
-                    <h2 className="text-3xl sm:text-4xl font-bold text-center mb-4">
+                    <h2 className="text-3xl sm:text-4xl font-semibold text-center mb-4 text-[#202A3D]">
                         <span className="bg-clip-text text-transparent bg-gradient-to-r from-warm-coral to-pink-600">
                             {isBirthdayPage ? "Birthday card maker FAQ" : `${cardKeywordTitle} generator FAQ`}
                         </span>

@@ -1,0 +1,108 @@
+/* The envelope and its opening. The envelope is --ew wide and 10:7. */
+
+.env { position: relative; width: 100%; font-family: var(--font-hand), cursive; }
+.env-stage { container-type: inline-size; position: relative; height: var(--stage-h, min(84svh, 720px)); transition: height .7s cubic-bezier(.2, .8, .2, 1); }
+.env[data-phase='open']:not([data-fill]) .env-stage { height: calc(var(--card-h) + 32px); }
+
+.env-layer, .env-tap {
+  --ew: min(88cqw, 460px);
+  position: absolute; left: 50%; top: 50%; width: var(--ew); height: calc(var(--ew) * .7);
+  margin: calc(var(--ew) * -.35) 0 0 calc(var(--ew) * -.5);
+}
+.env-layer { container-type: inline-size; }
+.env-tap { z-index: 9; cursor: pointer; border-radius: 10px; }
+.env-tap:focus-visible { outline: 3px solid var(--paper); outline-offset: 6px; }
+
+/* ————— Address side ————— */
+.env-front { z-index: 5; perspective: 1400px; animation: env-arrive 1s cubic-bezier(.2, .9, .25, 1) both; }
+.env-address {
+  position: absolute; inset: 0; overflow: hidden; border-radius: 2cqw; background: var(--paper); color: var(--ink);
+  box-shadow: 0 1px 2px rgba(32, 42, 61, .25), 0 8cqw 14cqw -7cqw color-mix(in srgb, var(--paper) 55%, #14080E);
+  transition: transform .4s cubic-bezier(.2, .8, .2, 1);
+}
+.env-address p { margin: 0; }
+.env-stage:has(.env-tap:hover) .env-address { transform: rotateX(4deg) rotateY(-7deg); }
+.env[data-phase='turning'] .env-address { transform: none; transition: none; animation: env-turn-out .38s ease-in both; }
+.env-from { position: absolute; left: 6cqw; top: 5.4cqw; max-width: 38cqw; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 6cqw; line-height: 1.2; opacity: .88; }
+.env-name {
+  position: absolute; left: 8cqw; right: 8cqw; bottom: 17cqw; font-size: max(8cqw, var(--fit)); font-weight: 600; line-height: .92; text-align: center;
+  overflow-wrap: anywhere; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2;
+  animation: env-write 1.2s cubic-bezier(.5, .1, .4, 1) .55s both;
+}
+.env-stroke { position: absolute; left: 26cqw; bottom: 11cqw; width: 48cqw; height: 4cqw; overflow: visible; }
+.env-stroke path { fill: none; stroke: var(--ink); stroke-width: 2.4; stroke-linecap: round; stroke-dasharray: 1; opacity: .8; animation: env-draw .5s ease-out 1.6s both; }
+.env-stamp {
+  --r: .9cqw;
+  position: absolute; right: 5.5cqw; top: 5cqw; width: 18cqw; padding: 1.5cqw; background: #FFFDF8; transform: rotate(2.5deg);
+  mask: linear-gradient(#000 0 0) center / calc(100% - 2 * var(--r)) calc(100% - 2 * var(--r)) no-repeat, radial-gradient(farthest-side, #000 96%, transparent) 0 0 / calc(2 * var(--r)) calc(2 * var(--r)) round;
+}
+.env-stamp .lc { border-radius: 0; box-shadow: none; }
+.env-postmark { position: absolute; right: 21cqw; top: 5cqw; width: 34cqw; color: var(--ink); opacity: .62; transform: rotate(-9deg); font-family: var(--font-quicksand), sans-serif; }
+
+/* ————— Back: lining, pocket, flap, seal ————— */
+.env-inside { z-index: 1; perspective: 1400px; perspective-origin: 50% 0; }
+.env-pocket { z-index: 3; perspective: 1400px; perspective-origin: 50% 0; }
+.env[data-phase='turning'] .env-inside, .env[data-phase='turning'] .env-pocket { animation: env-turn-in .42s ease-out .38s both; }
+.env-lining {
+  position: absolute; inset: 0; overflow: hidden; border-radius: 2cqw; background: var(--liner);
+  box-shadow: 0 1px 2px rgba(32, 42, 61, .25), 0 8cqw 14cqw -7cqw color-mix(in srgb, var(--paper) 55%, #14080E);
+}
+.env-lining::after { content: ''; position: absolute; inset: 0; background: linear-gradient(rgba(40, 10, 20, .3), transparent 45%); }
+.env-lining text, .env-flap-inside text { fill: var(--liner-ink); font-size: 26px; font-weight: 600; opacity: .72; }
+.env-pocket > svg { position: absolute; inset: 0; width: 100%; height: 100%; border-radius: 2cqw; filter: drop-shadow(0 -.3cqw .8cqw rgba(30, 8, 16, .22)); }
+.env-pocket > .lc-grain { clip-path: polygon(0 0, 50% 60%, 100% 0, 100% 100%, 0 100%); border-radius: 2cqw; }
+.env-side-left { fill: color-mix(in srgb, var(--paper) 93%, black); }
+.env-side-right { fill: color-mix(in srgb, var(--paper) 89%, black); }
+.env-bottom { fill: var(--paper); stroke: color-mix(in srgb, var(--paper) 78%, white); stroke-width: .35; }
+.env-flap { position: absolute; z-index: 2; inset: 0 0 auto; height: 60%; transform-origin: top; transition: transform .35s ease-out; filter: drop-shadow(0 1cqw 1.2cqw rgba(30, 8, 16, .3)); }
+.env-flap svg { width: 100%; height: 100%; border-radius: 2cqw 2cqw 0 0; }
+.env-flap path { fill: color-mix(in srgb, var(--paper) 93%, white); }
+.env-stage:has(.env-tap:hover) .env-flap { transform: rotateX(9deg); }
+.env[data-phase='opening'] .env-flap { animation: env-flap-lift .4s ease-in both; }
+.env[data-phase='rising'] .env-flap { display: none; }
+.env-flap-inside { position: absolute; inset: auto 0 calc(100% - 1px); height: 60%; overflow: hidden; background: var(--liner); clip-path: polygon(0 100%, 100% 100%, 52% 2%, 50% 0, 48% 2%); transform-origin: bottom; }
+.env[data-phase='opening'] .env-flap-inside { animation: env-flap-fall .5s cubic-bezier(.2, .9, .3, 1.15) .4s both; }
+
+.env-seal { position: absolute; z-index: 3; left: 50%; top: 60%; width: 19cqw; transform: translate(-50%, -50%); filter: drop-shadow(0 1cqw 1.2cqw rgba(30, 8, 16, .42)); }
+.env[data-phase='back'] .env-seal > svg { animation: env-pulse 1.5s ease-in-out infinite; }
+.env-half { display: block; animation: env-fall-left .75s cubic-bezier(.4, 0, .8, .6) .12s both; clip-path: polygon(0 0, 58% 0, 44% 34%, 56% 62%, 42% 100%, 0 100%); }
+.env-half + .env-half { position: absolute; inset: 0; animation-name: env-fall-right; clip-path: polygon(58% 0, 100% 0, 100% 100%, 42% 100%, 56% 62%, 44% 34%); }
+.env-seal b { position: absolute; left: 50%; top: 50%; width: 1.4cqw; height: 1.4cqw; border-radius: 30%; background: var(--wax); animation: env-crumb .6s ease-out .1s both; }
+.env[data-phase='opening'] .env-seal, .env[data-phase='rising'] .env-seal { visibility: hidden; }
+
+.env[data-phase='rising'] .env-inside, .env[data-phase='rising'] .env-pocket { animation: env-sink 1.6s cubic-bezier(.5, 0, .7, .5) both; }
+
+/* ————— The card ————— */
+.env-card { position: absolute; z-index: 2; inset: 0; display: grid; grid-template-rows: 100%; place-items: center; visibility: hidden; outline: none; }
+.env[data-phase='opening'] .env-card { visibility: visible; transform: translateY(var(--packed-y)) scale(var(--packed)); }
+.env[data-phase='rising'] .env-card { visibility: visible; animation: env-rise 1.6s both; }
+.env[data-phase='open'] .env-card { visibility: visible; }
+
+.env-hint { position: absolute; left: 0; right: 0; top: calc(50% + min(88cqw, 460px) * .35 + 26px); margin: 0; text-align: center; font-size: 27px; line-height: 1; color: #202A3D; animation: env-hint .6s ease-out both; }
+.env[data-phase='front'] .env-hint { animation-delay: 1.9s; }
+.env-again { display: block; margin: 0 auto; min-height: 44px; padding: 0 16px; font-size: 21px; color: #525B70; text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: 5px; }
+.env-again:hover { color: #202A3D; }
+
+@keyframes env-arrive { from { opacity: 0; transform: translateY(70px) rotate(-7deg); } }
+@keyframes env-write { from { clip-path: inset(-20% 100% -35% -5%); } to { clip-path: inset(-20% -5% -35% -5%); } }
+@keyframes env-draw { from { stroke-dashoffset: 1; } to { stroke-dashoffset: 0; } }
+@keyframes env-turn-out { to { transform: rotateY(90deg) scale(.97); } }
+@keyframes env-turn-in { from { transform: perspective(1400px) rotateY(-90deg) scale(.97); } to { transform: perspective(1400px) rotateY(0) scale(1); } }
+@keyframes env-pulse { 50% { transform: scale(1.07); } }
+@keyframes env-fall-left { 30% { transform: translate(-6%, 0) rotate(-5deg); opacity: 1; } to { transform: translate(-70%, 170%) rotate(-55deg); opacity: 0; } }
+@keyframes env-fall-right { 30% { transform: translate(6%, 0) rotate(5deg); opacity: 1; } to { transform: translate(64%, 150%) rotate(48deg); opacity: 0; } }
+@keyframes env-crumb { from { transform: rotate(var(--turn)) translateX(0); } to { transform: rotate(var(--turn)) translateX(16cqw) scale(.3); opacity: 0; } }
+@keyframes env-flap-lift { to { transform: rotateX(90deg); } }
+@keyframes env-flap-fall { from { transform: rotateX(90deg); } }
+@keyframes env-sink { 0%, 42% { transform: none; opacity: 1; } 100% { transform: translateY(58vh) rotate(-4deg); opacity: 0; } }
+@keyframes env-rise {
+  0% { z-index: 2; transform: translateY(var(--packed-y)) scale(var(--packed)); animation-timing-function: cubic-bezier(.45, 0, .3, 1); }
+  46% { z-index: 2; transform: translateY(var(--lifted-y)) scale(var(--packed)); animation-timing-function: cubic-bezier(.4, 0, .15, 1); }
+  47% { z-index: 6; }
+  100% { z-index: 6; transform: none; }
+}
+@keyframes env-hint { from { opacity: 0; transform: translateY(8px); } }
+
+@media (prefers-reduced-motion: reduce) {
+  .env *, .env-stage { animation: none !important; transition: none !important; }
+}

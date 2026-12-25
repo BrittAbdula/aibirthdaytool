@@ -1,29 +1,35 @@
 export interface ApiLogEntry {
   id: number;
   cardId: string;
+  status: string;
+  errorMessage: string | null;
   cardType: string;
+  /** Sent to the browser only when there is no uploaded picture. */
   responseContent?: string | null;
   timestamp: Date;
   r2Url: string | null;
-  // Add other fields from ApiLog if used in the component
+  recipientName?: string | null;
+  /** At least one link to this card exists. */
+  shared?: boolean;
 }
 
 export interface EditedCardEntry {
-  id: string; // Assuming EditedCard.id is a string (e.g., CUID)
+  id: string;
   cardType: string | null;
   r2Url: string | null;
-  editedContent?: string | null;
   model?: string | null;
   relationship?: string | null;
   recipientName: string | null;
+  senderName?: string | null;
   customUrl: string | null;
   message: string | null;
   createdAt: Date;
-  /** Recipient opened the share link (from recipient_view actions) */
+  /** Link opened from another session */
   opened?: boolean;
-  /** Recipient answered the Moment ask (e.g. tapped "yes" on Forgive me?) */
-  momentAnswered?: boolean;
-  // Add other fields from EditedCard if used in the component
+  /** Sender-only label for the first reply */
+  reply?: string;
+  /** When that reply arrived, as an ISO string */
+  repliedAt?: string;
 }
 
 export interface RecipientRelationship {
@@ -32,4 +38,4 @@ export interface RecipientRelationship {
   senderName: string | null;
   lastSentDate: Date;
   cardCount: number;
-} 
+}

@@ -1,479 +1,333 @@
 'use client'
 
-import { useState, useEffect } from 'react'
-import { Button } from '@/components/ui/button'
+import { useEffect, useRef, useState } from 'react'
 import Link from 'next/link'
-import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
-import { ImageViewer } from '@/components/ImageViewer'
-import { Checkbox } from "@/components/ui/checkbox"
-import { deleteGeneratedCards, deleteSentCards, deleteRecipientGroups } from './actions'
-import { useFormState, useFormStatus } from 'react-dom'
-import { useRouter } from 'next/navigation'
-import { ApiLogEntry, EditedCardEntry, RecipientRelationship } from './types' // Import shared types
-import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu"
-import { Send } from 'lucide-react'
-
-// Types are now imported from ./types.ts
-// interface ApiLogEntry { ... }
-// interface EditedCardEntry { ... }
+import { useRouter, useSearchParams } from 'next/navigation'
+import * as Tabs from '@radix-ui/react-tabs'
+import { Check, MailOpen } from 'lucide-react'
+import { CardPicture } from '@/components/CardPicture'
+import LiveCard from '@/components/live-card/LiveCard'
+import CardSheet, { type OpenCard } from '@/components/my-cards/CardSheet'
+import MailEnvelope from '@/components/my-cards/MailEnvelope'
+import OccasionDialog, { type Addressee } from '@/components/my-cards/OccasionDialog'
+import { Dialog, DialogContent, DialogDescription, DialogTitle } from '@/components/ui/dialog'
+import { cardDate, cardSource, occasionWord, personKey } from '@/lib/my-cards'
+import { getSeoCardTypeLabel, getSeoRelationshipLabel } from '@/lib/seo'
+import { deleteGeneratedCards, deleteRecipientGroups, deleteSentCards } from './actions'
+import type { ApiLogEntry, EditedCardEntry, RecipientRelationship } from './types'
+import '@/components/gallery/gallery.css'
+import '@/components/my-cards/my-cards.css'
 
 interface MyCardsClientProps {
   initialGeneratedCards: ApiLogEntry[];
   initialSentCards: EditedCardEntry[];
   initialRecipientRelationships: RecipientRelationship[];
-  userId: string;
 }
 
-function SubmitButton({ pendingText, children }: { pendingText: string, children: React.ReactNode }) {
-  const { pending } = useFormStatus()
+type View = 'recipients' | 'sent' | 'generated'
+
+const plural = (amount: number, one: string) => `${amount} ${one}${amount === 1 ? '' : 's'}`
+
+function Empty({ children, action }: { children: string; action: React.ReactNode }) {
   return (
-    <Button 
-      variant="destructive" 
-      type="submit"
-      disabled={pending}
-      className="w-full sm:w-auto"
-    >
-      {pending ? pendingText : children}
-    </Button>
+    <div className="grid justify-items-center gap-5 py-16 text-center">
+      <span className="rack-card rack-fan !w-28" aria-hidden>
+        {['thankyou', 'love', 'birthday'].map(type => <span key={type}><LiveCard id={`empty-${type}`} still cardType={type} /></span>)}
+      </span>
+      <p className="max-w-sm text-lg leading-7 text-[#525B70]">{children}</p>
+      {action}
+    </div>
   )
 }
 
-// New wrapper component for individual card with selection capability and recipient info
-interface SelectableImageViewerProps {
-  cardId: string; // String ID for consistency with ImageViewer and selection handling
-  cardType: string;
-  imgUrl?: string;
-  svgContent?: string;
-  alt: string;
-  isNewCard: boolean;
-  isSelected: boolean;
-  onSelectedChange: (cardId: string, isSelected: boolean) => void;
-}
-
-interface SelectableImageViewerWithRecipientProps extends SelectableImageViewerProps {
-  recipientName?: string | null;
-  customUrl?: string | null;
-  message?: string | null;
-  showRecipient?: boolean;
-  opened?: boolean;
-  momentAnswered?: boolean;
-}
-
-function SelectableImageViewer({ 
-  cardId, cardType, imgUrl, svgContent, alt, isNewCard, 
-  isSelected, onSelectedChange 
-}: SelectableImageViewerProps) {
-  return (
-    <div className="relative group">
-      <Checkbox
-        checked={isSelected}
-        onCheckedChange={(checked) => onSelectedChange(cardId, !!checked)}
-        className="absolute top-2 left-2 z-10 bg-white data-[state=checked]:bg-purple-600 data-[state=checked]:text-white group-hover:opacity-100 transition-opacity duration-200"
-        aria-label={`Select card ${alt}`}
-      />
-      <ImageViewer
-        cardId={cardId}
-        cardType={cardType}
-        imgUrl={imgUrl}
-        svgContent={svgContent}
-        alt={alt}
-        isNewCard={isNewCard}
-      />
-    </div>
-  );
-}
-
-function SelectableImageViewerWithRecipient({
-  cardId, cardType, imgUrl, svgContent, alt, isNewCard,
-  isSelected, onSelectedChange, recipientName, customUrl, message, showRecipient = false,
-  opened = false, momentAnswered = false
-}: SelectableImageViewerWithRecipientProps) {
-  const cardUrl = customUrl ? `/to/${customUrl}` : `/to/${cardId}`
-
-  return (
-    <div className="relative group">
-      <Checkbox
-        checked={isSelected}
-        onCheckedChange={(checked) => onSelectedChange(cardId, !!checked)}
-        className="absolute top-2 left-2 z-10 bg-white data-[state=checked]:bg-purple-600 data-[state=checked]:text-white group-hover:opacity-100 transition-opacity duration-200"
-        aria-label={`Select card ${alt}`}
-      />
-      <div className="space-y-2">
-        <ImageViewer
-          cardId={cardId}
-          cardType={cardType}
-          imgUrl={imgUrl}
-          svgContent={svgContent}
-          alt={alt}
-          isNewCard={isNewCard}
-        />
-        {showRecipient && recipientName && (
-          <div className="px-2 py-1.5 bg-gray-50 rounded-md border space-y-1">
-            <div className="flex items-center justify-between">
-              <p className="text-xs text-gray-600">Sent to:</p>
-              <Link 
-                href={cardUrl}
-                target="_blank"
-                className="inline-flex items-center gap-1 text-xs text-purple-600 hover:text-purple-700 hover:underline"
-              >
-                <span>View</span>
-                <svg className="w-3 h-3" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M10 6H6a2 2 0 00-2 2v10a2 2 0 002 2h10a2 0 002-2v-4M14 4h6m0 0v6m0-6L10 14" />
-                </svg>
-              </Link>
-            </div>
-            <p className="text-sm font-medium text-gray-800 truncate">
-              {recipientName}
-            </p>
-            {(opened || momentAnswered) && (
-              <div className="flex flex-wrap gap-1 pt-0.5">
-                {momentAnswered ? (
-                  <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-full bg-pink-50 text-pink-600 text-[11px] font-medium border border-pink-100">
-                    💖 They said yes
-                  </span>
-                ) : (
-                  <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-full bg-emerald-50 text-emerald-600 text-[11px] font-medium border border-emerald-100">
-                    💌 Opened
-                  </span>
-                )}
-              </div>
-            )}
-            {message && (
-              <div className="pt-1">
-                <p className="text-xs text-gray-500 italic leading-relaxed line-clamp-2">
-                  &ldquo;{message.length > 80 ? `${message.substring(0, 80)}...` : message}&rdquo;
-                </p>
-              </div>
-            )}
-          </div>
-        )}
-      </div>
-    </div>
-  );
-}
-
-// 常用的卡片类型
-const QUICK_CARD_TYPES = [
-  { type: 'birthday', label: 'Birthday', emoji: '🎂' },
-  { type: 'thankyou', label: 'Thank You', emoji: '🙏' },
-  { type: 'congratulations', label: 'Congratulations', emoji: '🎉' },
-  { type: 'love', label: 'Love', emoji: '💕' },
-  { type: 'anniversary', label: 'Anniversary', emoji: '💖' },
-  { type: 'goodluck', label: 'Good Luck', emoji: '🍀' },
-  { type: 'sorry', label: 'Sorry', emoji: '😔' },
-  { type: 'holiday', label: 'Holiday', emoji: '🎄' },
-  { type: 'eidmubarak', label: 'Eid', emoji: '🌙' },
-] as const
-
-// 快速发送按钮组件
-interface QuickSendButtonProps {
-  recipient: RecipientRelationship;
-}
-
-function QuickSendButton({ recipient }: QuickSendButtonProps) {
+export function MyCardsClient({ initialGeneratedCards, initialSentCards, initialRecipientRelationships }: MyCardsClientProps) {
   const router = useRouter()
-
-  const handleCardTypeSelect = (cardType: string) => {
-    // 构建URL参数，预填充收件人信息
-    const params = new URLSearchParams({
-      recipientName: recipient.recipientName,
-      to: recipient.relationship,
-    })
-    
-    if (recipient.senderName) {
-      params.set('signed', recipient.senderName)
-    }
-
-    // 跳转到对应的卡片制作页面
-    router.push(`/${cardType}/?${params.toString()}`)
-  }
-
-  return (
-    <DropdownMenu>
-      <DropdownMenuTrigger asChild>
-        <Button
-          size="sm"
-          variant="outline"
-          className="h-8 px-3 bg-purple-50 hover:bg-purple-100 border-purple-200 hover:border-purple-300 text-purple-700 hover:text-purple-800 transition-all duration-200"
-        >
-          <Send className="h-3 w-3 mr-1.5" />
-          Quick Send
-        </Button>
-      </DropdownMenuTrigger>
-      <DropdownMenuContent align="end" className="w-48">
-        {QUICK_CARD_TYPES.map((cardType) => (
-          <DropdownMenuItem
-            key={cardType.type}
-            onClick={() => handleCardTypeSelect(cardType.type)}
-            className="flex items-center gap-2 cursor-pointer hover:bg-purple-50"
-          >
-            <span className="text-lg">{cardType.emoji}</span>
-            <span>{cardType.label}</span>
-          </DropdownMenuItem>
-        ))}
-        <DropdownMenuItem
-          onClick={() => router.push('/cards/')}
-          className="flex items-center gap-2 cursor-pointer hover:bg-gray-50 border-t border-gray-100"
-        >
-          <span className="text-lg">✨</span>
-          <span>More Card Types</span>
-        </DropdownMenuItem>
-      </DropdownMenuContent>
-    </DropdownMenu>
-  )
-}
-
-export function MyCardsClient({ initialGeneratedCards, initialSentCards, initialRecipientRelationships, userId }: MyCardsClientProps) {
-  const router = useRouter()
-  const [selectedSentCardIds, setSelectedSentCardIds] = useState<string[]>([])
-  const [selectedGeneratedCardIds, setSelectedGeneratedCardIds] = useState<number[]>([])
-  const [selectedRecipientGroups, setSelectedRecipientGroups] = useState<string[]>([])
+  const requested = useSearchParams().get('view')
+  const [view, setView] = useState<View>(() =>
+    requested === 'generated' || requested === 'sent' || requested === 'recipients' ? requested
+      // Without a choice, start where there is something to see.
+      : initialRecipientRelationships.length ? 'recipients' : initialSentCards.length ? 'sent' : initialGeneratedCards.length ? 'generated' : 'recipients')
 
   const [generatedCards, setGeneratedCards] = useState<ApiLogEntry[]>(initialGeneratedCards)
   const [sentCards, setSentCards] = useState<EditedCardEntry[]>(initialSentCards)
-  const [recipientRelationships, setRecipientRelationships] = useState<RecipientRelationship[]>(initialRecipientRelationships)
+  const [people, setPeople] = useState<RecipientRelationship[]>(initialRecipientRelationships)
+  useEffect(() => { setGeneratedCards(initialGeneratedCards) }, [initialGeneratedCards])
+  useEffect(() => { setSentCards(initialSentCards) }, [initialSentCards])
+  useEffect(() => { setPeople(initialRecipientRelationships) }, [initialRecipientRelationships])
 
-  const [deleteSentState, deleteSentAction] = useFormState(deleteSentCards, null)
-  const [deleteGeneratedState, deleteGeneratedAction] = useFormState(deleteGeneratedCards, null)
-  const [deleteRecipientsState, deleteRecipientsAction] = useFormState(deleteRecipientGroups, null)
-
-  // eslint-disable-next-line react-hooks/exhaustive-deps
+  const pendingCardsRef = useRef(generatedCards);
+  pendingCardsRef.current = generatedCards;
   useEffect(() => {
-    if (deleteSentState?.success) {
-      setSentCards(prev => prev.filter(card => !selectedSentCardIds.includes(card.id)))
-      setSelectedSentCardIds([])
-      router.refresh()
-    } else if (deleteSentState?.message) {
-      console.error("Error deleting sent cards:", deleteSentState.message)
+    let stopped = false;
+    let timer: ReturnType<typeof setTimeout>;
+    async function refreshPending() {
+      const pending = pendingCardsRef.current.filter(card => ['pending', 'processing'].includes(card.status));
+      for (const card of pending) {
+        if (stopped) break;
+        try {
+          const response = await fetch(`/api/card-status?cardId=${encodeURIComponent(card.cardId)}`, { cache: 'no-store' });
+          if (!response.ok) continue;
+          const result = await response.json();
+          if (!stopped && ['completed', 'failed'].includes(result.status)) {
+            setGeneratedCards(cards => cards.map(item => item.id === card.id ? { ...item, ...result } : item));
+          }
+        } catch { /* A network error leaves the saved task available for the next check. */ }
+      }
+      if (!stopped) timer = setTimeout(refreshPending, 15000);
     }
-  }, [deleteSentState, router])
+    void refreshPending();
+    return () => { stopped = true; clearTimeout(timer); };
+  }, []);
 
-  // eslint-disable-next-line react-hooks/exhaustive-deps
-  useEffect(() => {
-    if (deleteGeneratedState?.success) {
-      setGeneratedCards(prev => prev.filter(card => !selectedGeneratedCardIds.includes(card.id)))
-      setSelectedGeneratedCardIds([])
-      router.refresh()
-    } else if (deleteGeneratedState?.message) {
-      console.error("Error deleting generated cards:", deleteGeneratedState.message)
-    }
-  }, [deleteGeneratedState, router])
+  const [person, setPerson] = useState<RecipientRelationship | null>(null)
+  const [openCard, setOpenCard] = useState<OpenCard | null>(null)
+  const [addressee, setAddressee] = useState<Addressee | null>(null)
 
-  // eslint-disable-next-line react-hooks/exhaustive-deps
-  useEffect(() => {
-    if (deleteRecipientsState?.success) {
-      // Optimistically remove matching sent cards and recipient groups
-      setSentCards(prev => prev.filter(card => {
-        const key = `${card.relationship ?? ''}::${card.recipientName ?? ''}`
-        return !selectedRecipientGroups.includes(key)
-      }))
-      setRecipientRelationships(prev => prev.filter(r => {
-        const key = `${r.relationship}::${r.recipientName}`
-        return !selectedRecipientGroups.includes(key)
-      }))
-      setSelectedRecipientGroups([])
-      router.refresh()
-    } else if (deleteRecipientsState?.message) {
-      console.error("Error deleting recipient groups:", deleteRecipientsState.message)
-    }
-  }, [deleteRecipientsState, router])
+  const [selecting, setSelecting] = useState(false)
+  const [selected, setSelected] = useState<string[]>([])
+  const [confirming, setConfirming] = useState(false)
+  const [deleting, setDeleting] = useState(false)
+  const [error, setError] = useState('')
 
-  // Sent card ID is string
-  const handleSentCardSelect = (cardId: string, isSelected: boolean) => {
-    setSelectedSentCardIds(prev =>
-      isSelected ? [...prev, cardId] : prev.filter(id => id !== cardId)
-    )
+  // The scroll-to-top button makes room for the bar, but only looks when the page scrolls.
+  useEffect(() => { window.dispatchEvent(new Event('scroll')) }, [selecting])
+
+  const stopSelecting = () => { setSelecting(false); setSelected([]) }
+  const toggle = (key: string) => setSelected(keys => keys.includes(key) ? keys.filter(item => item !== key) : [...keys, key])
+
+  const show = (next: View, only: RecipientRelationship | null = null) => {
+    setView(next)
+    setPerson(only)
+    stopSelecting()
+    window.history.replaceState(null, '', `?view=${next}`)
   }
 
-  // Generated card ID is number, but selection handler receives string from SelectableImageViewer
-  const handleGeneratedCardSelect = (cardStringId: string, isSelected: boolean) => {
-    const cardId = parseInt(cardStringId, 10);
-    if (Number.isNaN(cardId)) return;
-    setSelectedGeneratedCardIds(prev =>
-      isSelected ? [...prev, cardId] : prev.filter(id => id !== cardId)
-    )
+  const askToDelete = (kind: View, keys: string[]) => {
+    if (kind !== view) show(kind)
+    setSelected(keys)
+    setError('')
+    setConfirming(true)
   }
 
-  // Recipient selection uses key "relationship::recipientName"
-  const handleRecipientSelect = (key: string, isSelected: boolean) => {
-    setSelectedRecipientGroups(prev => isSelected ? [...prev, key] : prev.filter(k => k !== key))
+  const remove = async () => {
+    if (deleting) return
+    setDeleting(true)
+    setError('')
+    const form = new FormData()
+    if (view === 'recipients') selected.forEach(key => form.append('groups', key))
+    else form.set('cardIds', selected.join(','))
+    const action = view === 'recipients' ? deleteRecipientGroups : view === 'sent' ? deleteSentCards : deleteGeneratedCards
+    try {
+      const result = await action(null, form)
+      if (!result.success) {
+        setError(result.message || 'That didn’t work. Please try again.')
+        return
+      }
+      if (view === 'generated') setGeneratedCards(cards => cards.filter(card => !selected.includes(String(card.id))))
+      if (view === 'sent') setSentCards(cards => cards.filter(card => !selected.includes(card.id)))
+      if (view === 'recipients') {
+        setSentCards(cards => cards.filter(card => !selected.includes(personKey(card.relationship, card.recipientName))))
+        setPeople(items => items.filter(item => !selected.includes(personKey(item.relationship, item.recipientName))))
+      }
+      setConfirming(false)
+      setOpenCard(null)
+      stopSelecting()
+      router.refresh()
+    } catch {
+      setError('We couldn’t reach the server. Nothing was deleted that we know of, so please check and try again.')
+    } finally {
+      setDeleting(false)
+    }
   }
 
+  const cardsFor = (item: RecipientRelationship) => sentCards.filter(card => personKey(card.relationship, card.recipientName) === personKey(item.relationship, item.recipientName))
+  const shownLinks = person ? cardsFor(person) : sentCards
+  const replies = sentCards.filter(card => card.reply).sort((a, b) => (b.repliedAt || '').localeCompare(a.repliedAt || '')).slice(0, 4)
+  const amounts: Record<View, number> = { recipients: people.length, sent: shownLinks.length, generated: generatedCards.length }
 
-  useEffect(() => {
-    setGeneratedCards(initialGeneratedCards)
-  }, [initialGeneratedCards])
+  const picture = (card: Pick<EditedCardEntry, 'id' | 'r2Url'>, eager = false) => card.r2Url
+    ? <CardPicture key={card.id} src={card.r2Url} alt="" priority={eager} />
+    : <span key={card.id} className="card-missing">Preview unavailable</span>
 
-  useEffect(() => {
-    setSentCards(initialSentCards)
-  }, [initialSentCards])
-
-  useEffect(() => {
-    setRecipientRelationships(initialRecipientRelationships)
-  }, [initialRecipientRelationships])
+  const chosen = selected.length
+  const question = view === 'recipients' ? {
+    title: chosen === 1 ? `Delete everything for ${people.find(item => personKey(item.relationship, item.recipientName) === selected[0])?.recipientName ?? 'this person'}?` : `Delete everything for ${chosen} people?`,
+    text: 'This deletes every link you made for them. Anyone who still has one won’t be able to open it.',
+  } : view === 'sent' ? {
+    title: `Delete ${chosen === 1 ? 'this link' : `${chosen} links`}?`,
+    text: `Anyone who has ${chosen === 1 ? 'it' : 'one of them'} won’t be able to open the card any more.`,
+  } : {
+    title: `Delete ${chosen === 1 ? 'this card' : `${chosen} cards`}?`,
+    text: 'Links you have already shared will keep working.',
+  }
 
   return (
-    <Tabs defaultValue="recipients" className="w-full">
-      <TabsList className="grid w-full max-w-2xl grid-cols-3 mb-4">
-        <TabsTrigger value="recipients" className="text-sm sm:text-base">
-          Recipients ({recipientRelationships.length})
-        </TabsTrigger>
-        <TabsTrigger value="sent" className="text-sm sm:text-base">
-          Sent ({sentCards.length})
-        </TabsTrigger>
-        <TabsTrigger value="generated" className="text-sm sm:text-base">
-          Generated ({generatedCards.length})
-        </TabsTrigger>
-      </TabsList>
+    <div className="mx-auto max-w-7xl px-4 pb-28 pt-8 sm:px-6 lg:px-8">
+      {replies.length > 0 && (
+        <section aria-labelledby="replies-title">
+          <h2 id="replies-title" className="font-serif text-2xl font-semibold">They wrote back</h2>
+          <ul className="mc-replies">
+            {replies.map(card => (
+              <li key={card.id}>
+                <button type="button" className="mc-note" onClick={() => setOpenCard({ kind: 'link', card })}>
+                  <q>{card.reply}</q>
+                  <span><b>{card.recipientName || 'Someone'}</b>, about your {occasionWord(card.cardType)} card</span>
+                </button>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
 
-      <TabsContent value="recipients">
-        <div className="space-y-4">
-          {recipientRelationships.length > 0 && selectedRecipientGroups.length > 0 && (
-            <form action={deleteRecipientsAction} className="flex justify-end">
-              <input type="hidden" name="groups" value={selectedRecipientGroups.join(',')} />
-              <SubmitButton pendingText="Deleting...">Delete Selected ({selectedRecipientGroups.length})</SubmitButton>
-            </form>
+      <Tabs.Root value={view} onValueChange={value => show(value as View)}>
+        <div className="shelf-bar">
+          <Tabs.List className="shelf-tabs" aria-label="My cards">
+            <Tabs.Trigger value="recipients">People {people.length}</Tabs.Trigger>
+            <Tabs.Trigger value="sent">Links {sentCards.length}</Tabs.Trigger>
+            <Tabs.Trigger value="generated">All cards {generatedCards.length}</Tabs.Trigger>
+          </Tabs.List>
+          {amounts[view] > 0 && (
+            <button type="button" className="mc-link shrink-0 px-1" aria-pressed={selecting} onClick={() => selecting ? stopSelecting() : setSelecting(true)}>
+              {selecting ? 'Done' : 'Select'}
+            </button>
           )}
-          {recipientRelationships.length > 0 ? (
-            <div className="bg-white rounded-lg shadow-sm border border-gray-200">
-              <div className="px-6 py-4 border-b border-gray-200">
-                <h3 className="text-lg font-semibold text-gray-800">Recipient Relationships</h3>
-                <p className="text-sm text-gray-500 mt-1">People you&apos;ve sent cards to</p>
-              </div>
-              <div className="divide-y divide-gray-100">
-                {recipientRelationships.map((recipient, index) => {
-                  const key = `${recipient.relationship}::${recipient.recipientName}`
-                  const isSelected = selectedRecipientGroups.includes(key)
-                  return (
-                  <div key={index} className="px-6 py-4 hover:bg-gray-50 transition-colors">
-                    <div className="flex justify-between items-start">
-                      <div className="flex items-start gap-3 flex-1">
-                        <Checkbox
-                          checked={isSelected}
-                          onCheckedChange={(checked) => handleRecipientSelect(key, !!checked)}
-                          className="mt-1 bg-white data-[state=checked]:bg-purple-600 data-[state=checked]:text-white"
-                          aria-label={`Select ${recipient.relationship} - ${recipient.recipientName}`}
-                        />
-                        <div className="flex-1">
-                        <div className="flex items-center gap-3 mb-2">
-                          <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-purple-100 text-purple-800">
-                            {recipient.relationship}
-                          </span>
-                          <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-blue-100 text-blue-800">
-                            {recipient.cardCount} card{recipient.cardCount > 1 ? 's' : ''}
-                          </span>
-                        </div>
-                        <div className="mb-2">
-                          <p className="font-medium text-gray-800">
-                            {recipient.recipientName}
-                          </p>
-                          {recipient.senderName && (
-                            <p className="text-sm text-gray-500">
-                              Signed by: {recipient.senderName}
-                            </p>
-                          )}
-                        </div>
-                        <p className="text-xs text-gray-400">
-                          Last sent: {recipient.lastSentDate.toLocaleDateString('en-US', {
-                            year: 'numeric',
-                            month: 'short',
-                            day: 'numeric'
-                          })}
-                        </p>
-                        </div>
-                      </div>
-                      <div className="ml-4 flex-shrink-0">
-                        <QuickSendButton recipient={recipient} />
-                      </div>
+        </div>
+
+        <Tabs.Content value="recipients" tabIndex={-1}>
+          {people.length > 0 ? (
+            <ul className="shelf">
+              {people.map((item, index) => {
+                const key = personKey(item.relationship, item.recipientName)
+                const cards = cardsFor(item)
+                const relationship = getSeoRelationshipLabel(item.relationship)
+                return (
+                  <li key={key} className="shelf-place mail-place">
+                    <button type="button" className="mail-open" disabled={!selecting && !cards.length} aria-pressed={selecting ? selected.includes(key) : undefined}
+                      aria-label={selecting ? `Select ${item.recipientName}` : `See the cards for ${item.recipientName}`}
+                      onClick={() => selecting ? toggle(key) : show('sent', item)}>
+                      <MailEnvelope cardType={cards[0]?.cardType || ''} name={item.recipientName} cards={cards.map(card => picture(card, index < 4))} reply={cards.find(card => card.reply)?.reply} />
+                      {selecting && <span className="mc-tick"><Check size={17} strokeWidth={3} aria-hidden /></span>}
+                    </button>
+                    <span className="shelf-ledge" aria-hidden />
+                    <div className="mail-label">
+                      <p><strong>{relationship && relationship !== 'Other' ? `${relationship}, ` : ''}{plural(item.cardCount, 'card')}</strong></p>
+                      <p>{item.cardCount > 1 ? 'Last one ' : ''}{cardDate(item.lastSentDate)}</p>
+                      {!selecting && <button type="button" className="mc-link" onClick={() => setAddressee(item)}>Make another</button>}
                     </div>
-                  </div>
-                )})}
-              </div>
-            </div>
+                  </li>
+                )
+              })}
+            </ul>
+          ) : generatedCards.length > 0 ? (
+            <Empty action={<button type="button" className="mc-button" onClick={() => show('generated')}>Choose a card to share</button>}>
+              Nobody here yet. Share a card with a name on it and that person gets an envelope.
+            </Empty>
           ) : (
-            <div className="text-center py-12">
-              <p className="text-gray-500">No recipients yet. Send your first card to see relationship statistics!</p>
-              <Button asChild className="mt-4 bg-purple-600 hover:bg-purple-700">
-                <Link href="/cards/">Create New Card</Link>
-              </Button>
-            </div>
+            <Empty action={<Link href="/cards/" className="mc-button">Make your first card</Link>}>
+              Nobody here yet. Make a card for someone and they get an envelope.
+            </Empty>
           )}
-        </div>
-      </TabsContent>
+        </Tabs.Content>
 
-      <TabsContent value="sent">
-        {selectedSentCardIds.length > 0 && (
-          <form action={deleteSentAction} className="mb-4 flex justify-end">
-            <input type="hidden" name="cardIds" value={selectedSentCardIds.join(',')} />
-            <SubmitButton pendingText="Deleting...">
-              Delete Selected ({selectedSentCardIds.length})
-            </SubmitButton>
-          </form>
-        )}
-        <div className="grid grid-cols-2 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-6">
-          {sentCards.map((card) => (
-            <SelectableImageViewerWithRecipient
-              key={card.id}
-              alt="Sent Card"
-              cardId={card.id} // EditedCard.id is string
-              cardType={card.cardType || ''}
-              imgUrl={card.r2Url || ''}
-              isNewCard={false}
-              svgContent={card.editedContent || undefined}
-              isSelected={selectedSentCardIds.includes(card.id)}
-              onSelectedChange={handleSentCardSelect}
-              recipientName={card.recipientName}
-              customUrl={card.customUrl}
-              message={card.message}
-              showRecipient={true}
-              opened={card.opened}
-              momentAnswered={card.momentAnswered}
-            />
-          ))}
-        </div>
-        {sentCards.length === 0 && selectedSentCardIds.length === 0 && (
-          <div className="text-center py-12">
-            <p className="text-gray-500">No sent cards yet. Create and send your first card!</p>
-            <Button asChild className="mt-4 bg-purple-600 hover:bg-purple-700">
-              <Link href="/cards/">Create New Card</Link>
-            </Button>
-          </div>
-        )}
-      </TabsContent>
+        <Tabs.Content value="sent" tabIndex={-1}>
+          {person && (
+            <p className="flex flex-wrap items-center gap-x-4 pt-2 text-lg">
+              <span className="font-serif text-xl font-semibold">Cards for {person.recipientName}</span>
+              <button type="button" className="mc-link text-base" onClick={() => show('sent')}>Show everyone’s</button>
+            </p>
+          )}
+          {shownLinks.length > 0 ? (
+            <ul className="shelf">
+              {shownLinks.map((card, index) => (
+                <li key={card.id} className="shelf-place mail-place">
+                  <button type="button" className="mail-open" aria-pressed={selecting ? selected.includes(card.id) : undefined}
+                    aria-label={`${selecting ? 'Select' : 'Open'} the ${occasionWord(card.cardType)} card${card.recipientName ? ` for ${card.recipientName}` : ''}`}
+                    onClick={() => selecting ? toggle(card.id) : setOpenCard({ kind: 'link', card })}>
+                    <MailEnvelope cardType={card.cardType || ''} name={card.recipientName?.trim() || 'For you'} cards={[picture(card, index < 4)]} reply={card.reply} />
+                    {selecting && <span className="mc-tick"><Check size={17} strokeWidth={3} aria-hidden /></span>}
+                  </button>
+                  <span className="shelf-ledge" aria-hidden />
+                  <div className="mail-label">
+                    <p><strong>{getSeoCardTypeLabel(card.cardType)}</strong></p>
+                    <p>{cardDate(card.createdAt)}</p>
+                    {(card.opened || card.reply) && <p className="mail-news"><MailOpen size={15} aria-hidden /> {card.reply ? 'Wrote back' : 'Opened'}</p>}
+                  </div>
+                </li>
+              ))}
+            </ul>
+          ) : (
+            <Empty action={generatedCards.length > 0
+              ? <button type="button" className="mc-button" onClick={() => show('generated')}>Choose a card to share</button>
+              : <Link href="/cards/" className="mc-button">Make a card</Link>}>
+              No links yet. Share a card and you can follow it here.
+            </Empty>
+          )}
+        </Tabs.Content>
 
-      <TabsContent value="generated">
-        {selectedGeneratedCardIds.length > 0 && (
-          <form action={deleteGeneratedAction} className="mb-4 flex justify-end">
-            <input type="hidden" name="cardIds" value={selectedGeneratedCardIds.map(id => String(id)).join(',')} />
-            <SubmitButton pendingText="Deleting...">
-              Delete Selected ({selectedGeneratedCardIds.length})
-            </SubmitButton>
-          </form>
-        )}
-        <div className="grid grid-cols-2 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-6">
-          {generatedCards.map((card) => (
-            <SelectableImageViewer
-              key={card.id}
-              alt="Generated Card"
-              cardId={String(card.id)} // Use numeric id for stable selection
-              cardType={card.cardType}
-              isNewCard={false}
-              imgUrl={card.r2Url || undefined}
-              svgContent={card.responseContent || undefined}
-              isSelected={selectedGeneratedCardIds.includes(card.id)}
-              onSelectedChange={handleGeneratedCardSelect}
-            />
-          ))}
+        <Tabs.Content value="generated" tabIndex={-1}>
+          {generatedCards.length > 0 ? (
+            <ul className="shelf">
+              {generatedCards.map((card, index) => {
+                const key = String(card.id)
+                const type = getSeoCardTypeLabel(card.cardType)
+                const ready = card.status === 'completed'
+                const src = cardSource(card)
+                const title = `${type} card${card.recipientName ? ` for ${card.recipientName}` : ''}`
+                return (
+                  <li key={card.id} className="shelf-place">
+                    <button type="button" className="shelf-card" disabled={!selecting && !ready} aria-pressed={selecting ? selected.includes(key) : undefined}
+                      aria-label={selecting ? `Select ${title}` : ready ? `Open ${title}` : undefined}
+                      onClick={() => selecting ? toggle(key) : setOpenCard({ kind: 'made', card })}>
+                      {ready ? (src ? <CardPicture src={src} alt="" align="bottom" priority={index < 4} /> : <span className="card-missing">Preview unavailable</span>)
+                        : card.status === 'failed' ? (
+                          <span className="mc-lost"><strong>This one didn’t work</strong><span>Failed cards are now returned to your balance automatically.</span></span>
+                        ) : (
+                          <span className="mc-wait"><LiveCard id={`wait-${card.id}`} still cardType={card.cardType} recipientName={card.recipientName} /><p>Still being drawn</p></span>
+                        )}
+                      {selecting && <span className="mc-tick"><Check size={17} strokeWidth={3} aria-hidden /></span>}
+                    </button>
+                    <span className="shelf-ledge" aria-hidden />
+                    <div className="mail-label">
+                      <p><strong>{type}{card.recipientName ? ` for ${card.recipientName}` : ''}</strong></p>
+                      <p>{ready ? `${cardDate(card.timestamp)}${card.shared ? '' : ', no link yet'}` : card.status === 'failed' ? cardDate(card.timestamp) : 'You can leave this page'}</p>
+                      {card.status === 'failed' && !selecting && <Link href={`/${encodeURIComponent(card.cardType)}/#card-maker`} className="mc-link">Try again</Link>}
+                    </div>
+                  </li>
+                )
+              })}
+            </ul>
+          ) : (
+            <Empty action={<Link href="/cards/" className="mc-button">Make your first card</Link>}>
+              Nothing here yet. Your first card is free.
+            </Empty>
+          )}
+        </Tabs.Content>
+      </Tabs.Root>
+
+      {selecting && (
+        <div className="mc-bar" data-bottom-bar="shown" role="group" aria-label="Selected">
+          <p aria-live="polite">{chosen ? `${chosen} selected` : 'Tap what you want to delete'}</p>
+          <button type="button" onClick={stopSelecting}>Cancel</button>
+          <button type="button" disabled={!chosen} onClick={() => { setError(''); setConfirming(true) }}>Delete</button>
         </div>
-        {generatedCards.length === 0 && selectedGeneratedCardIds.length === 0 && (
-          <div className="text-center py-12">
-            <p className="text-gray-500">No generated cards yet. Start creating!</p>
-            <Button asChild className="mt-4 bg-purple-600 hover:bg-purple-700">
-              <Link href="/cards/">Create New Card</Link>
-            </Button>
+      )}
+
+      <CardSheet open={openCard} onClose={() => setOpenCard(null)}
+        onMakeAnother={card => { setOpenCard(null); setAddressee({ recipientName: card.recipientName || '', relationship: card.relationship, senderName: card.senderName }) }}
+        onDelete={({ kind, card }) => askToDelete(kind === 'link' ? 'sent' : 'generated', [String(card.id)])} />
+      <OccasionDialog person={addressee} onClose={() => setAddressee(null)} />
+
+      <Dialog open={confirming} onOpenChange={open => { if (!open && !deleting) { setConfirming(false); if (!selecting) setSelected([]) } }}>
+        <DialogContent className="w-[calc(100vw-24px)] max-w-md rounded-[18px] border-0 bg-[#FFF8F6] p-7">
+          <DialogTitle className="pr-8 font-serif text-2xl font-semibold leading-tight text-[#202A3D]">{question.title}</DialogTitle>
+          <DialogDescription className="text-base leading-7 text-[#525B70]">{question.text}</DialogDescription>
+          {error && <p role="alert" className="font-semibold text-[#A3203F]">{error}</p>}
+          <div className="mt-3 flex flex-wrap gap-2.5">
+            <button type="button" className="mc-button flex-1" data-quiet="" disabled={deleting} onClick={() => { setConfirming(false); if (!selecting) setSelected([]) }}>Keep</button>
+            <button type="button" className="mc-button flex-1" disabled={deleting} onClick={() => void remove()}>{deleting ? 'Deleting…' : 'Delete'}</button>
           </div>
-        )}
-      </TabsContent>
-    </Tabs>
+        </DialogContent>
+      </Dialog>
+    </div>
   )
-} 
+}

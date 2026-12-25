@@ -221,6 +221,7 @@ async function main() {
       imageUrl: 'https://cdn.example.com/result.png',
       progress: 100,
       tokensUsed: 50,
+      creditsConsumed: 50,
       raw: {
         code: 200,
         msg: 'success',

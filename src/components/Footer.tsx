@@ -1,5 +1,6 @@
 "use client";
 
+import Image from 'next/image';
 import Link from 'next/link';
 import { CARD_TYPES, RELATIONSHIPS } from '@/lib/card-constants';
 import { TRUST_HUB_LINKS } from '@/lib/eeat-content';
@@ -135,6 +136,19 @@ export default function Footer() {
         </details>
 
         <div className="flex flex-col items-center justify-between space-y-4 border-t border-[#F1D6DF]/70 pt-6 md:flex-row md:space-y-0">
+          <a
+            href="https://dodolaunch.com/p/mewtrucard?ref=badge"
+            target="_blank"
+            rel="noopener"
+          >
+            <Image
+              src="https://dodolaunch.com/badge/mewtrucard?theme=light"
+              alt="MewTruCard on DodoLaunch"
+              width={200}
+              height={54}
+              unoptimized
+            />
+          </a>
           <p className="order-2 text-sm text-[#8A93A6] md:order-1">
             © {new Date().getFullYear()} MewTruCard. All rights reserved.
           </p>

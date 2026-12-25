@@ -7,7 +7,8 @@
  * asked. Each intent below resolves to the offer that actually matches it.
  */
 
-import { SKUS, type SkuKey } from './plans';
+import { SKUS, formatPerCardPrice, formatPrice, type SkuKey } from './plans';
+import { VIDEO_CARD_COST } from './quota';
 
 export type PaywallIntent =
   // Single-occasion moments: someone wants this card, now.
@@ -29,140 +30,116 @@ export type PaywallAudience = 'single' | 'recurring';
 export interface PaywallOffer {
   intent: PaywallIntent;
   audience: PaywallAudience;
-  eyebrow: string;
   title: string;
   description: string;
-  /** The SKU the primary button buys. */
+  /** Listed first. */
   primary: SkuKey;
-  /** Alternatives shown beneath it, in order. */
+  /** Listed after it, in order. */
   secondary: SkuKey[];
-  highlights: string[];
 }
 
-const SINGLE_HIGHLIGHTS = [
-  'Cards that never expire — no subscription',
-  'Video cards, premium styles, private sharing',
-  'Clean downloads with no watermark',
-];
-
-const RECURRING_HIGHLIGHTS = [
-  'Unlimited recipients and complete batches',
-  'Reusable brand preset and 30-day occasion queue',
-  'Batch export, private cards, no ads',
-];
+const PACKS_AND_PLUS: Pick<PaywallOffer, 'audience' | 'primary' | 'secondary'> = {
+  audience: 'single', primary: 'pack_20', secondary: ['pack_50', 'plus_monthly'],
+};
+const CREATOR: Pick<PaywallOffer, 'audience' | 'primary' | 'secondary'> = {
+  audience: 'recurring', primary: 'creator_pro_monthly', secondary: ['plus_monthly'],
+};
 
 const OFFERS: Record<PaywallIntent, Omit<PaywallOffer, 'intent'>> = {
   daily_limit: {
-    audience: 'single',
-    eyebrow: "That's today's free cards",
-    title: 'Keep going with a card pack.',
-    description:
-      'Twenty cards for the price of one paper card, and they never expire. Or wait until tomorrow for three more free ones.',
-    primary: 'pack_20',
-    secondary: ['pack_50', 'plus_monthly'],
-    highlights: SINGLE_HIGHLIGHTS,
+    ...PACKS_AND_PLUS,
+    secondary: ['pack_50'],
+    title: 'Get more cards',
+    description: 'Cards you buy never expire, and there are no ads.',
   },
   video: {
-    audience: 'single',
-    eyebrow: 'Video cards',
-    title: 'Make this one move.',
-    description:
-      'A card pack unlocks video, premium styles, and clean downloads. One video uses five cards from your pack.',
-    primary: 'pack_20',
-    secondary: ['pack_50', 'plus_monthly'],
-    highlights: SINGLE_HIGHLIGHTS,
+    ...PACKS_AND_PLUS,
+    title: 'Make this one move',
+    description: 'Video comes with any pack. One video uses five cards.',
   },
   privacy: {
-    audience: 'single',
-    eyebrow: 'Private sharing',
-    title: 'Keep this card between you two.',
-    description:
-      'Cards made with a pack stay out of the public gallery, and the link you send stays clean.',
-    primary: 'pack_20',
-    secondary: ['pack_50', 'plus_monthly'],
-    highlights: SINGLE_HIGHLIGHTS,
+    ...PACKS_AND_PLUS,
+    title: 'Share without ads',
+    description: 'Every new card stays out of the public gallery unless you choose otherwise. A pack also takes away the ads and the corner mark.',
   },
   download: {
-    audience: 'single',
-    eyebrow: 'Clean download',
-    title: 'Download it without the corner mark.',
-    description:
-      'A card pack removes the watermark from every download and unlocks premium formats.',
-    primary: 'pack_20',
-    secondary: ['pack_50', 'plus_monthly'],
-    highlights: SINGLE_HIGHLIGHTS,
+    ...PACKS_AND_PLUS,
+    title: 'Download it without the corner mark',
+    description: 'Any pack takes our name off your downloads. Cards you make with it stay clean, even after the pack runs out.',
   },
   premium_style: {
-    audience: 'single',
-    eyebrow: 'Premium styles',
-    title: 'Unlock the full style shelf.',
-    description:
-      'Card packs open every style, including the ones that take longer to render.',
-    primary: 'pack_20',
-    secondary: ['pack_50', 'plus_monthly'],
-    highlights: SINGLE_HIGHLIGHTS,
+    ...PACKS_AND_PLUS,
+    title: 'Use any style you like',
+    description: 'Every style comes with any pack, including the ones that take longer to make.',
   },
   roster_limit: {
-    audience: 'recurring',
-    eyebrow: 'Recipient roster',
-    title: 'Keep everyone in one place.',
-    description:
-      'Creator Pro lifts the three-recipient limit and keeps the whole roster, with the next 30 days already queued.',
-    primary: 'creator_pro_monthly',
-    secondary: ['plus_monthly'],
-    highlights: RECURRING_HIGHLIGHTS,
+    ...CREATOR,
+    title: 'Keep everyone on one list',
+    description: 'The free list holds three people. Creator Pro holds everyone, with the next 30 days already lined up.',
   },
   batch_size: {
-    audience: 'recurring',
-    eyebrow: 'Complete batches',
-    title: 'Generate the whole list at once.',
-    description:
-      'Creator Pro runs up to 50 personalized cards per batch instead of a single preview.',
-    primary: 'creator_pro_monthly',
-    secondary: ['plus_monthly'],
-    highlights: RECURRING_HIGHLIGHTS,
+    ...CREATOR,
+    title: 'Make the whole list at once',
+    description: 'Creator Pro makes up to 50 personal cards in one go, instead of a single preview.',
   },
   batch_export: {
-    audience: 'recurring',
-    eyebrow: 'Batch export',
-    title: 'Take the batch with you.',
-    description:
-      'Creator Pro exports the finished batch and keeps the history for the next occasion.',
-    primary: 'creator_pro_monthly',
-    secondary: ['plus_monthly'],
-    highlights: RECURRING_HIGHLIGHTS,
+    ...CREATOR,
+    title: 'Take the finished cards with you',
+    description: 'Creator Pro exports the whole batch and keeps its history for next time.',
   },
   preview_used: {
-    audience: 'recurring',
-    eyebrow: 'Preview used',
-    title: 'You have seen how it works.',
-    description:
-      'Creator Pro turns that preview into the full batch, with the roster and brand direction saved for next month.',
-    primary: 'creator_pro_monthly',
-    secondary: ['plus_monthly'],
-    highlights: RECURRING_HIGHLIGHTS,
+    ...CREATOR,
+    title: 'That was your free preview',
+    description: 'Creator Pro makes the rest of the list, and keeps your people and your brand for next month.',
   },
   csv_limit: {
-    audience: 'recurring',
-    eyebrow: 'Roster import',
-    title: 'Import the whole list.',
-    description:
-      'Creator Pro imports your full recipient list instead of the first three rows.',
-    primary: 'creator_pro_monthly',
-    secondary: ['plus_monthly'],
-    highlights: RECURRING_HIGHLIGHTS,
+    ...CREATOR,
+    title: 'Import the whole list',
+    description: 'The free plan takes the first three rows. Creator Pro takes all of them.',
   },
   default: {
-    audience: 'single',
-    eyebrow: 'MewTruCard',
-    title: 'Make more cards, whenever you need them.',
-    description:
-      'Card packs never expire and unlock every format. Subscribe only if you make cards all the time.',
-    primary: 'pack_20',
-    secondary: ['pack_50', 'plus_monthly'],
-    highlights: SINGLE_HIGHLIGHTS,
+    ...PACKS_AND_PLUS,
+    title: 'Get more cards',
+    description: 'Cards you buy never expire and work for every format.',
   },
 };
+
+/** What each thing for sale does about the wall they just hit. Nothing here may promise more than it lifts. */
+export function describeOfferSku(key: SkuKey, intent: PaywallIntent): string {
+  const sku = SKUS[key];
+  if (sku.cards) {
+    if (intent !== 'video') return formatPerCardPrice(sku) ?? '';
+    return `Enough for ${Math.floor(sku.cards / VIDEO_CARD_COST)} videos`;
+  }
+  const price = `${formatPrice(sku.amountCents)} a ${sku.interval}`;
+  if (sku.grantsTier === 'creator_pro') return price;
+  if (intent === 'roster_limit' || intent === 'csv_limit') return `${price}. The list still stops at three people`;
+  if (OFFERS[intent]?.audience === 'recurring') return `${price}. Unlimited cards, one at a time`;
+  return `${price}, unlimited cards`;
+}
+
+interface CardBalance {
+  /** Cards the job in hand takes. */
+  needed?: number;
+  /** Null until the balance has loaded, and for unlimited plans. */
+  remaining: number | null | undefined;
+  canWatchAd?: boolean;
+}
+
+/** Running out is said with the real numbers: a video can fail with cards still in hand. */
+export function describeShortage({ needed = 1, remaining, canWatchAd }: CardBalance): Pick<PaywallOffer, 'title' | 'description'> {
+  const { title, description } = OFFERS.daily_limit;
+  if (typeof remaining !== 'number') return { title, description };
+  if (remaining > 0) {
+    return remaining < needed
+      ? { title: `You need ${needed} cards for this`, description: `You have ${remaining} left. ${description}` }
+      : { title, description };
+  }
+  return {
+    title: 'You’re out of cards',
+    description: canWatchAd ? 'Watch an ad to make this one, or buy a pack. Cards you buy never expire.' : description,
+  };
+}
 
 export function resolvePaywallOffer(intent: PaywallIntent): PaywallOffer {
   return { intent, ...(OFFERS[intent] ?? OFFERS.default) };
@@ -170,9 +147,4 @@ export function resolvePaywallOffer(intent: PaywallIntent): PaywallOffer {
 
 export function isPaywallIntent(value: unknown): value is PaywallIntent {
   return typeof value === 'string' && value in OFFERS;
-}
-
-/** Every SKU an offer can present, in display order. */
-export function getOfferSkus(offer: PaywallOffer) {
-  return [offer.primary, ...offer.secondary].map((key) => SKUS[key]);
 }

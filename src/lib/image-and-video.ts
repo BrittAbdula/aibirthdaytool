@@ -3,9 +3,11 @@ import { GPT_IMAGE_2_EDIT_MODEL, requestGptImage2Edit } from './gpt-image-2';
 import { WAN_VIDEO_MODEL, WAN_VIDEO_DURATION, requestWanVideoGeneration } from './wan-video';
 
 interface CardContentParams {
+    fetchImpl?: typeof fetch;
     cardType: CardType;
     size: string;
     userPrompt: string;
+    callBackUrl?: string;
     modificationFeedback?: string;
     previousCardId?: string;
 }
@@ -34,7 +36,8 @@ export async function generateCardVideoWithWan(params: CardContentParams): Promi
 
         const result = await requestWanVideoGeneration({
             prompt,
-        });
+            callBackUrl: params.callBackUrl,
+        }, params.fetchImpl);
 
         return {
             taskId: result.taskId,
@@ -61,17 +64,18 @@ export async function generateCardVideoWithWan(params: CardContentParams): Promi
     }
 }
 
-export async function generateCardImageWithGptImage2Edit(params: { size: string; userPrompt: string; imageUrls: string[] }, modelLevel: string): Promise<{ taskId: string, r2Url: string, svgContent: string, model: string, tokensUsed: number, duration: number, errorMessage?: string, status?: string }> {
+export async function generateCardImageWithGptImage2Edit(params: { size: string; userPrompt: string; imageUrls: string[]; callBackUrl?: string; fetchImpl?: typeof fetch }, modelLevel: string): Promise<{ taskId: string, r2Url: string, svgContent: string, model: string, tokensUsed: number, duration: number, errorMessage?: string, status?: string }> {
     const startTime = Date.now();
     try {
         if (!params.imageUrls?.length) throw new Error('No reference images provided');
 
         const result = await requestGptImage2Edit({
             prompt: params.userPrompt,
+            callBackUrl: params.callBackUrl,
             size: params.size,
             quality: modelLevel === 'PREMIUM' ? 'high' : 'medium',
             imageUrls: params.imageUrls,
-        });
+        }, params.fetchImpl);
 
         return {
             taskId: result.taskId,

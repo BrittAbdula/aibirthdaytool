@@ -1,7 +1,8 @@
 import { NextResponse } from 'next/server';
 import { auth } from '@/auth';
 import { getEntitlements } from '@/lib/pricing/entitlements';
-import { describeQuota } from '@/lib/pricing/quota';
+import { rewardedAdUnit } from '@/lib/ad-reward';
+import { canEarnAdReward, describeQuota } from '@/lib/pricing/quota';
 
 export const dynamic = 'force-dynamic';
 
@@ -10,22 +11,22 @@ export const dynamic = 'force-dynamic';
  * generator can show the free allowance before anyone commits to signing in.
  */
 export async function GET() {
-  const session = await auth();
-
-  if (!session?.user?.id) {
-    return NextResponse.json({
-      signedIn: false,
-      hasPaidAccess: false,
-      unlimited: false,
-      cardsRemaining: null,
-      dailyAllowance: null,
-      packRemaining: 0,
-      canEarnAdReward: false,
-      label: 'Sign in to start creating',
-    });
-  }
-
   try {
+    const session = await auth();
+
+    if (!session?.user?.id) {
+      return NextResponse.json({
+        signedIn: false,
+        hasPaidAccess: false,
+        unlimited: false,
+        cardsRemaining: null,
+        dailyAllowance: null,
+        packRemaining: 0,
+        canEarnAdReward: false,
+        label: 'Sign in to start creating',
+      });
+    }
+
     const { tier, quota, hasPaidAccess } = await getEntitlements(session.user.id);
 
     return NextResponse.json({
@@ -37,7 +38,11 @@ export async function GET() {
       dailyRemaining: quota.unlimited ? null : quota.dailyRemaining,
       dailyAllowance: quota.unlimited ? null : quota.dailyAllowance,
       packRemaining: quota.packRemaining,
-      canEarnAdReward: quota.adCardsAvailableToEarn > 0,
+      canEarnAdReward: canEarnAdReward(quota),
+      rewardedAdUnit: canEarnAdReward(quota) ? rewardedAdUnit() : undefined,
+      rewardedAdsConfigured: !!rewardedAdUnit(),
+      trialRemaining: quota.trialRemaining,
+      adRemaining: quota.adRemaining,
       adRewardsLeftToday: quota.adCardsAvailableToEarn,
       label: describeQuota(quota),
     });

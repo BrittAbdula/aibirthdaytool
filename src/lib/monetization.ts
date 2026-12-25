@@ -1,15 +1,21 @@
+import { CARD_EVENTS, cardEventData } from './card-events';
 import type { Prisma } from '@prisma/client';
 import { prisma } from './prisma';
 import { normalizeCheckoutReturnPath } from './pricing/checkout';
 import { isSkuKey, type SkuKey } from './pricing/plans';
 
 export const MONETIZATION_EVENT_TYPES = [
+  ...CARD_EVENTS,
+  'wording_requested',
   'premium_modal_view',
   'pricing_page_view',
   'pricing_cta_click',
   'checkout_session_create_attempt',
   'checkout_session_created',
   'checkout_session_create_failed',
+  'checkout_redirect_started',
+  'checkout_session_expired',
+  'checkout_payment_failed',
   'checkout_cancelled',
   'checkout_success_return',
   'subscription_activated',
@@ -29,6 +35,11 @@ export const MONETIZATION_EVENT_TYPES = [
   'quota_exhausted',
   'ad_reward_offered',
   'ad_reward_earned',
+  'interactive_sample_view',
+  'interactive_sample_try',
+  'interactive_sample_reveal',
+  'interactive_sample_create',
+  'interactive_sample_generation_completed',
 ] as const;
 
 export type MonetizationEventType = typeof MONETIZATION_EVENT_TYPES[number];
@@ -57,6 +68,14 @@ export interface NormalizedMonetizationEventInput {
 
 function isMonetizationEventType(value: string): value is MonetizationEventType {
   return MONETIZATION_EVENT_TYPES.includes(value as MonetizationEventType);
+}
+
+export function isServerMonetizationEvent(eventType: MonetizationEventType): boolean {
+  return [
+    'checkout_session_create_attempt', 'checkout_session_created', 'checkout_session_create_failed',
+    'checkout_session_expired', 'checkout_payment_failed', 'subscription_activated',
+    'pack_purchase_completed', 'interactive_sample_generation_completed', 'wording_requested',
+  ].includes(eventType);
 }
 
 function normalizeOptionalString(value: unknown, maxLength: number): string | null {
@@ -104,6 +123,13 @@ export function normalizeMonetizationEventInput(
     throw new Error('Invalid monetization event type');
   }
 
+  if (CARD_EVENTS.some(event => event === input.eventType)) {
+    return {
+      eventType: input.eventType, metadata: cardEventData.parse(input.metadata),
+      plan: null, source: null, path: null, stripeSessionId: null, errorCode: null, errorMessage: null,
+    };
+  }
+
   return {
     eventType: input.eventType,
     plan: normalizePlan(input.plan),
@@ -121,8 +147,7 @@ export async function recordMonetizationEvent(
 ) {
   try {
     const normalized = normalizeMonetizationEventInput(input);
-    return await prisma.monetizationEvent.create({
-      data: {
+    const data = {
         eventType: normalized.eventType,
         userId: input.userId || null,
         plan: normalized.plan,
@@ -132,8 +157,20 @@ export async function recordMonetizationEvent(
         errorCode: normalized.errorCode,
         errorMessage: normalized.errorMessage,
         metadata: normalized.metadata as Prisma.InputJsonObject | undefined,
-      },
-    });
+    };
+    const clickId = normalized.metadata?.clickId;
+    if (data.eventType === 'offer_click' && typeof clickId === 'string' && /^[a-f0-9-]{36}$/i.test(clickId)) {
+      const id = `click_${clickId}`;
+      const click = await prisma.monetizationEvent.upsert({ where: { id }, create: { ...data, id }, update: { id } });
+      if (!click.userId && data.userId) {
+        await prisma.monetizationEvent.updateMany({
+          where: { id, userId: null, plan: data.plan, source: data.source },
+          data: { userId: data.userId },
+        });
+      }
+      return click;
+    }
+    return await prisma.monetizationEvent.create({ data });
   } catch (error) {
     console.error('Failed to record monetization event:', error);
     return null;

@@ -1,0 +1,22 @@
+<style>
+:root{--ground:#dcd1ad;--ink:#203c32;--accent:#385b3b;--accent2:#faf4e3}
+main.card{padding:28px;background:var(--ground);color:var(--ink);display:flex;flex-direction:column;gap:16px;font-family:'Courier Prime',monospace;background-image:repeating-linear-gradient(0deg,transparent 0 3px,color-mix(in srgb,var(--ink) 2%,transparent) 3px 4px)}
+h1,p{margin:0}h1{font:700 clamp(33px,10.5cqw,40px)/1.07 'Bricolage Grotesque',sans-serif;letter-spacing:-.045em;max-width:100%;text-wrap:balance}
+.letter{font-size:16px;line-height:1.45;max-width:27ch}.keepsake-space{flex:1;min-height:166px;display:grid;place-items:center;padding:12px 0}
+.record-note{position:relative;width:202px;height:158px;display:grid;place-items:center;background:var(--accent2);color:var(--ink);border:1px solid var(--ink);box-shadow:4px 5px 0 color-mix(in srgb,var(--ink) 25%,transparent);transform:rotate(-4deg);cursor:pointer;transition:transform .6s;touch-action:manipulation}
+.record-note:before{content:'';position:absolute;top:-11px;left:59px;width:76px;height:24px;background:color-mix(in srgb,var(--accent2) 75%,transparent);border-left:1px dashed var(--ground);border-right:1px dashed var(--ground);transform:rotate(7deg)}
+.record{width:113px;height:113px;display:grid;place-items:center;border-radius:50%;background:repeating-radial-gradient(circle,var(--ink) 0 3px,color-mix(in srgb,var(--ink) 83%,var(--accent2)) 3px 4px);transition:transform 1.4s cubic-bezier(.2,.7,.2,1)}
+.label{width:40px;height:40px;border:1px solid var(--ground);border-radius:50%;background:var(--ground);position:relative}.label:before{content:'';position:absolute;width:5px;height:5px;border-radius:50%;background:var(--ink);left:16px;top:16px}
+.record-note:after{content:'';position:absolute;bottom:0;right:0;border-left:20px solid var(--ground);border-top:20px solid transparent;transform:rotate(180deg);transition:border-width .5s}
+.record-note[data-done]{transform:rotate(1deg)}.record-note[data-done] .record{transform:rotate(210deg)}.record-note[data-done]:after{border-width:30px}
+.spark{font-size:16px;line-height:1.35;min-height:44px;opacity:0;transform:translateY(5px);transition:opacity .6s,transform .6s}html[data-revealed] .spark{opacity:1;transform:none}
+.closing{border-top:1px dashed var(--ink);padding-top:14px;font-size:16px}.record-note:focus-visible{outline:2px dashed var(--ink);outline-offset:6px}
+h1{animation:arrive .65s both}.letter{animation:arrive .65s .15s both}.keepsake-space{animation:arrive .7s .3s both}@keyframes arrive{from{opacity:0;transform:translateY(9px)}to{opacity:1;transform:none}}
+</style>
+<main class="card">
+  <h1 data-slot="headline">My favourite bad influence.</h1>
+  <p class="letter" data-slot="line-1">Happy birthday, Jules. Here's to our 3 a.m. kitchen discos.</p>
+  <div class="keepsake-space"><button type="button" class="record-note" data-act="tap" data-hint="one more spin?" data-haptic="soft" aria-label="Spin our record"><span class="record" aria-hidden="true"><span class="label"></span></span></button></div>
+  <p class="spark">One more song. Always.</p>
+  <p class="closing" data-slot="closing">Love, Em</p>
+</main>

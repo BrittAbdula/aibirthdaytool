@@ -4,7 +4,7 @@ import { auth } from '@/auth';
 import { prisma } from '@/lib/prisma';
 import { recordMonetizationEvent } from '@/lib/monetization';
 import { getUserPlanForSubscriptionStatus } from '@/lib/subscription-status';
-import { getStripeSubscriptionAnalytics, getSubscriptionPeriod } from '@/lib/stripe-webhook';
+import { getStripeSubscriptionAnalytics, getSubscriptionInterval, getSubscriptionPeriod, getSubscriptionTier } from '@/lib/stripe-webhook';
 
 const stripe = new Stripe(process.env.STRIPE_SECRET_KEY || '', {
   apiVersion: '2025-08-27.basil',
@@ -44,13 +44,10 @@ export async function POST(request: Request) {
       return NextResponse.json({ error: 'Subscription does not belong to this account.' }, { status: 403 });
     }
 
-    const priceId = stripeSubscription.items.data[0]?.price.id;
-    const billingPeriod = priceId === process.env.STRIPE_MONTHLY_PRICE_ID
-      ? 'MONTHLY'
-      : priceId === process.env.STRIPE_YEARLY_PRICE_ID
-        ? 'YEARLY'
-        : null;
-    if (!billingPeriod) return NextResponse.json({ error: 'Unknown subscription price.' }, { status: 400 });
+    const tier = getSubscriptionTier(stripeSubscription, process.env);
+    if (!tier || tier === 'free') return NextResponse.json({ error: 'Unknown subscription price.' }, { status: 400 });
+    const interval = getSubscriptionInterval(stripeSubscription);
+    const billingPeriod = interval === 'year' ? 'YEARLY' : 'MONTHLY';
 
     const existingUser = await prisma.user.findUnique({
       where: { id: session.user.id },
@@ -92,7 +89,7 @@ export async function POST(request: Request) {
       await recordMonetizationEvent({
         eventType: 'subscription_activated',
         userId: session.user.id,
-        plan: billingPeriod === 'MONTHLY' ? 'monthly' : 'yearly',
+        plan: `${tier}_${interval}ly`,
         source: 'checkout_reconciliation',
         stripeSessionId: sessionId,
         metadata: { status: stripeSubscription.status },

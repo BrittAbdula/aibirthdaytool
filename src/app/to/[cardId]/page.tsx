@@ -1,24 +1,27 @@
+import { auth } from '@/auth'
 import { notFound } from 'next/navigation'
-import Link from 'next/link'
 import { prisma } from '@/lib/prisma'
-import CardDisplay from '@/components/CardDisplay'
-import { Suspense } from 'react'
+import { isInteractiveCardUrl } from '@/lib/interactive-card/document'
+import { cache } from 'react'
 import { Metadata, ResolvingMetadata } from 'next'
 import SpotifyPlayer from '@/components/SpotifyPlayer'
-import MomentBackground from '@/components/recipient/MomentBackground'
 import RecipientActions from '@/components/recipient/RecipientActions'
+import RecipientMessage from '@/components/recipient/RecipientMessage'
+import RecipientStage from '@/components/recipient/RecipientStage'
 import MomentExperience from '@/components/moment/MomentExperience'
-import { getRecipientTheme } from '@/lib/recipient-themes'
+import { isApology, occasionGroup } from '@/lib/card-intent'
+import { postmark, stationeryFor } from '@/lib/envelope'
 import { parseMomentConfig, parseMomentResponse } from '@/lib/moment-config'
 
 interface Props {
   params: Promise<{ cardId: string }>
 }
 
-async function getCard(cardId: string) {
+const getCard = cache(async (cardId: string) => {
   if (cardId === 'test-card' || cardId === 'demo') {
      return {
        id: 'test-card',
+       userId: null,
        originalCardId: 'test-card',
        cardType: 'birthday',
        editedContent: '',
@@ -27,6 +30,8 @@ async function getCard(cardId: string) {
        message: 'Happy Birthday! This card has magical vibes now.',
        customUrl: 'test-card',
        recipientName: 'June',
+       senderName: 'Sam',
+       createdAt: new Date(),
        momentConfig: null,
        momentResponse: null
      }
@@ -35,6 +40,7 @@ async function getCard(cardId: string) {
   // 尝试通过 ID 或自定义 URL 查找卡片
   const card = await prisma.editedCard.findFirst({
     where: {
+      deleted: false,
       OR: [
         { id: cardId },
         { customUrl: cardId }
@@ -45,6 +51,7 @@ async function getCard(cardId: string) {
     },
     select: {
       id: true,
+      userId: true,
       originalCardId: true,
       cardType: true,
       editedContent: true,
@@ -53,13 +60,15 @@ async function getCard(cardId: string) {
       message: true,
       customUrl: true,
       recipientName: true,
+      senderName: true,
+      createdAt: true,
       momentConfig: true,
       momentResponse: true
     }
   })
 
   return card
-}
+})
 
 export async function generateMetadata(
   { params }: Props,
@@ -78,8 +87,13 @@ export async function generateMetadata(
   const cardPath = card.customUrl || card.id
   const url = `${process.env.NEXT_PUBLIC_BASE_URL}/to/${cardPath}`
 
-  const title = `Personalized ${card.cardType} Card`
-  const description = `A custom ${card.cardType} card created just for you. Celebrate with style!`
+  const occasion = occasionGroup(card.cardType)
+  const title = occasion === 'birthday' ? 'A birthday surprise for you' :
+    occasion === 'sorry' ? 'Something I wanted to say' :
+    occasion === 'thankyou' ? 'A little thank-you, just for you' : 'Someone made you a card'
+  const description = occasion === 'sorry' ? 'Open this note whenever you’re ready.' :
+    isInteractiveCardUrl(card.r2Url) ? 'Open the card and touch the illustration to discover one more line.' :
+      'Open the envelope to read your message.'
 
   return {
     title,
@@ -98,7 +112,7 @@ export async function generateMetadata(
           url: imageUrl,
           width: 1200,
           height: 630,
-          alt: `Preview of ${card.cardType} card`,
+          alt: title,
         },
       ],
       locale: 'en_US',
@@ -128,94 +142,48 @@ export default async function EditedCardPage({ params }: Props) {
     notFound()
   }
 
-  const theme = getRecipientTheme(card.cardType)
-  const momentConfig = parseMomentConfig(card.momentConfig)
-  const momentResponse = parseMomentResponse(card.momentResponse)
+  const config = parseMomentConfig(card.momentConfig)
+  const momentConfig = config?.type === 'will-you' && !isApology(card.cardType) ? config : null
+  const ownCard = !!card.userId && (await auth())?.user?.id === card.userId
+  const interactive = isInteractiveCardUrl(card.r2Url)
+  const src = card.editedContent && !interactive
+    ? `data:image/svg+xml;charset=utf-8,${encodeURIComponent(card.editedContent)}`
+    : card.r2Url || ''
 
   return (
-    <main className="min-h-screen relative overflow-hidden">
-      <MomentBackground theme={theme} />
-
-      <div className="container mx-auto px-4 pt-2 pb-4 sm:pt-3 sm:pb-6 relative z-10">
-        <section className="max-w-2xl mx-auto space-y-1.5 sm:space-y-3">
-          <div className="animate-[fadeUp_0.8s_ease-out_forwards]">
-            <Suspense
-              fallback={
-                <div className="flex flex-col items-center justify-center h-40 space-y-3">
-                  <div
-                    className="animate-spin rounded-full h-8 w-8 border-t-2 border-b-2"
-                    style={{ borderColor: theme.accent }}
-                  ></div>
-                  <p className="text-sm font-medium" style={{ color: theme.textColor }}>
-                    {theme.loadingMessage}
-                  </p>
-                </div>
-              }
-            >
-              <CardDisplay card={{ cardType: card.cardType, r2Url: card.r2Url || '', svgContent: card.editedContent || '' }} recipientName={card.recipientName} />
-            </Suspense>
-
-            {momentConfig ? (
-              <MomentExperience
-                editedCardId={card.id}
-                recipientName={card.recipientName}
-                message={card.message}
-                config={momentConfig}
-                existingResponse={momentResponse}
-                theme={{
-                  accent: theme.accent,
-                  textColor: theme.textColor,
-                  buttonGradient: theme.buttonGradient,
-                }}
-              />
-            ) : (
-              card.message && (
-                <div className="p-4 animate-[fadeUp_0.8s_ease-out_0.3s_forwards] opacity-0">
-                  <p
-                    className="mx-auto max-w-md text-center font-hand text-2xl leading-8"
-                    style={{ color: theme.textColor }}
-                  >
-                    &ldquo;{card.message}&rdquo;
-                  </p>
-                </div>
-              )
-            )}
-
-            {card.spotifyTrackId && (
-              <div className="mt-4 sm:mt-6 animate-[fadeUp_0.8s_ease-out_0.5s_forwards] opacity-0">
-                <SpotifyPlayer trackId={card.spotifyTrackId} />
-              </div>
-            )}
-          </div>
-        </section>
-
-        <RecipientActions
+    <RecipientStage
+      key={card.id}
+      editedCardId={card.id}
+      originalCardId={card.originalCardId}
+      cardType={card.cardType}
+      src={src}
+      interactive={interactive}
+      recipientName={card.recipientName}
+      senderName={card.senderName}
+      postmark={postmark(card.createdAt)}
+      ownCard={ownCard}
+      letter={interactive ? null : momentConfig ? (
+        <MomentExperience
           editedCardId={card.id}
-          originalCardId={card.originalCardId}
-          cardType={card.cardType}
-          theme={{
-            accent: theme.accent,
-            textColor: theme.textColor,
-            buttonGradient: theme.buttonGradient,
-            reply: theme.reply,
-          }}
+          recipientName={card.recipientName}
+          message={card.message}
+          config={momentConfig}
+          existingResponse={parseMomentResponse(card.momentResponse)}
+          accent={stationeryFor(card.cardType).accent}
         />
-
-        <footer className="mt-8 sm:mt-10 text-center animate-[fadeUp_0.8s_ease-out_1s_forwards] opacity-0">
-          <div className="inline-flex items-center gap-1.5 rounded-full border border-white/60 bg-white/60 px-5 py-2.5 shadow-sm backdrop-blur-sm">
-            <span className="text-sm" style={{ color: theme.textColor }}>
-              Made on
-            </span>
-            <Link
-              href="/"
-              className="font-serif text-sm font-semibold transition-colors duration-300"
-              style={{ color: theme.accent }}
-            >
-              MewTruCard
-            </Link>
-          </div>
-        </footer>
-      </div>
-    </main>
+      ) : card.message?.trim() ? (
+        <RecipientMessage message={card.message} recipientName={card.recipientName} senderName={card.senderName} />
+      ) : null}
+      music={card.spotifyTrackId ? <SpotifyPlayer trackId={card.spotifyTrackId} /> : null}
+    >
+      <RecipientActions
+        ownCard={ownCard}
+        editedCardId={card.id}
+        originalCardId={card.originalCardId}
+        cardType={card.cardType}
+        senderName={card.senderName}
+        canReply={!!card.userId && !momentConfig && !card.momentResponse}
+      />
+    </RecipientStage>
   )
 }

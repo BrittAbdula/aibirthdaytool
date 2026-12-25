@@ -1,4 +1,4 @@
-import { FREE_DAILY_CARDS, AD_REWARD_DAILY_CAP, VIDEO_CARD_COST } from './quota';
+import { FREE_TRIAL_CARDS, AD_REWARD_DAILY_CAP, VIDEO_CARD_COST } from './quota';
 
 export interface PlanFeatureRow {
   feature: string;
@@ -11,7 +11,7 @@ export interface PlanFeatureRow {
 export const PLAN_FEATURE_ROWS: PlanFeatureRow[] = [
   {
     feature: 'Cards',
-    free: `${FREE_DAILY_CARDS} a day`,
+    free: `${FREE_TRIAL_CARDS} first card, once per account`,
     pack: '20 or 50, never expire',
     plus: 'Unlimited',
     creatorPro: 'Unlimited',
@@ -52,11 +52,11 @@ export const PLAN_FEATURE_ROWS: PlanFeatureRow[] = [
     creatorPro: 'Clean',
   },
   {
-    feature: 'Private cards',
-    free: 'Public gallery eligible',
-    pack: 'Private',
-    plus: 'Private',
-    creatorPro: 'Private',
+    feature: 'Gallery visibility',
+    free: 'Opt-in',
+    pack: 'Opt-in',
+    plus: 'Opt-in',
+    creatorPro: 'Opt-in',
   },
   {
     feature: 'Ads',

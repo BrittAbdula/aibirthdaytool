@@ -24,12 +24,12 @@ export function normalizeCheckoutReturnPath(returnPath: string | null | undefine
   }
 }
 
-export function buildCheckoutRedirectUrls(origin: string, returnPath: string | null | undefined) {
+export function buildCheckoutRedirectUrls(origin: string, returnPath: string | null | undefined, checkoutRef?: string, sku?: SkuKey) {
   const normalizedOrigin = (origin || 'http://localhost:3000').replace(/\/+$/, '');
   const normalizedReturnPath = normalizeCheckoutReturnPath(returnPath);
 
   return {
-    successUrl: `${normalizedOrigin}${normalizedReturnPath}?status=success&session_id={CHECKOUT_SESSION_ID}`,
-    cancelUrl: `${normalizedOrigin}${normalizedReturnPath}?status=cancelled`,
+    successUrl: `${normalizedOrigin}${normalizedReturnPath}?status=success&session_id={CHECKOUT_SESSION_ID}${sku ? `&checkout_sku=${sku}` : ''}`,
+    cancelUrl: `${normalizedOrigin}${normalizedReturnPath}?status=cancelled${checkoutRef ? `&checkout_ref=${encodeURIComponent(checkoutRef)}` : ''}`,
   };
 }

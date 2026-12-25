@@ -199,6 +199,22 @@ export async function uploadImageToR2(imageBuffer: Buffer, taskId: string): Prom
   }
 }
 
+/** Persist provider images without the rate-limited Cloudflare Images API. */
+export async function uploadGeneratedImageToR2(url: string, taskId: string): Promise<string> {
+    const response = await fetch(url, { signal: AbortSignal.timeout(15000) });
+    if (!response.ok) throw new Error(`Image download failed: ${response.status}`);
+    const contentType = response.headers.get('content-type')?.split(';')[0].trim();
+    const extensions: Record<string, string> = { 'image/png': 'png', 'image/jpeg': 'jpg', 'image/webp': 'webp' };
+    const extension = contentType && extensions[contentType];
+    if (!extension) throw new Error('Provider returned an unsupported image type');
+    // A stable task key makes retries overwrite the same asset.
+    const key = `images/generated/${encodeURIComponent(taskId)}.${extension}`;
+    await getAssetsBucket().put(key, new Uint8Array(await response.arrayBuffer()), {
+        httpMetadata: { contentType },
+    });
+    return `https://store.celeprime.com/${key}`;
+}
+
 // upload video to r2
 export async function uploadVideoToR2(url: string, taskId: string): Promise<string> {
   try {

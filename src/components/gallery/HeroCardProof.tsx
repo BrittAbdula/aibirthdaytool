@@ -1,3 +1,5 @@
+import InteractiveCard from '@/components/InteractiveCard'
+import { isInteractiveCardUrl } from '@/lib/interactive-card/document'
 import Image from "next/image";
 import Link from "next/link";
 import { Card } from "@/lib/cards";
@@ -25,14 +27,14 @@ function ProofCard({
   return (
     <article className="overflow-hidden rounded-[24px] border border-white/80 bg-white/90 shadow-sm">
       <div className="relative aspect-[2/3] bg-gradient-to-br from-orange-50 via-white to-pink-50">
-        <Image
+        {isInteractiveCardUrl(card.r2Url) ? <InteractiveCard src={card.r2Url || undefined} still /> : <Image
           src={card.r2Url || "/mewtrucard-generator.jpg"}
           alt={buildCardPreviewAlt(card.cardType, card.relationship)}
           fill
           priority={priority}
           sizes="(max-width: 768px) 42vw, 220px"
           className="object-contain p-2"
-        />
+        />}
       </div>
       <div className="space-y-2 px-4 py-4">
         <div className="flex items-center justify-between gap-2">

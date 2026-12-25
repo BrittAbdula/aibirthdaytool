@@ -187,6 +187,7 @@ export function buildDirectorUserPrompt(
     brief.age ? `- Age: ${brief.age}` : '',
     brief.yearsTogether ? `- Years together: ${brief.yearsTogether}` : '',
     `- Message (verbatim): ${brief.message ? q(brief.message) : '(empty)'}`,
+    brief.feeling ? `- Emotional goal: ${brief.feeling}` : '',
     brief.sharedMemory ? `- Shared memory or recent moment: ${q(brief.sharedMemory)}` : '',
     brief.insideJokeOrMotif ? `- Inside joke or motif: ${q(brief.insideJokeOrMotif)}` : '',
     brief.recipientTraits.length ? `- Recipient traits (chips): ${brief.recipientTraits.join(', ')}` : '',
@@ -542,6 +543,16 @@ export function inferRegister(brief: PersonalizationBrief, signals: BriefSignals
   const allowed = BUCKET_REGISTERS[bucket];
   const relationship = brief.relationship.toLowerCase();
   const romantic = ROMANTIC_RELATIONSHIPS.some((r) => relationship.includes(r));
+
+  if (brief.goal) {
+    const preferred: RegisterId[] = bucket === 'sorry' ? ['gentle-repair']
+      : brief.goal === 'fun' ? ['bestie-banter', 'sweet-flirt', 'loud-celebration']
+      : brief.goal === 'miss' ? ['tender-nostalgia', 'quiet-devotion']
+      : brief.goal === 'surprise' ? ['loud-celebration', 'sweet-flirt']
+      : ['quiet-devotion', 'warm-wish'];
+    const match = preferred.find(id => allowed.includes(id));
+    if (match) scores[match] += 8;
+  }
 
   let register: RegisterId = allowed[0];
   let best = -1;

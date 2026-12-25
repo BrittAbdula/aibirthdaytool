@@ -26,7 +26,7 @@ assert.equal(getRetryAfterSeconds(30000), 5);
 const root = process.cwd();
 const routeSource = readFileSync(join(root, 'src/app/api/card-status/route.ts'), 'utf8');
 const terminalReturnIndex = routeSource.indexOf('isTerminalCardStatus(card.status)');
-const firstProviderStatusIndex = routeSource.indexOf('await requestGptImage2Status');
+const firstProviderStatusIndex = routeSource.indexOf('await syncGeneration');
 const authCheckIndex = routeSource.indexOf('const session = await auth()');
 const ownershipCheckIndex = routeSource.indexOf('card.userId !== session.user.id');
 

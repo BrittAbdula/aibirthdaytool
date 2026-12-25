@@ -9,6 +9,7 @@ export interface PendingCheckout {
   returnUrl: string;
   taskSize?: number;
   quantity?: number;
+  clickId?: string;
   createdAt: number;
 }
 
@@ -18,6 +19,7 @@ interface BuildPendingCheckoutInput {
   returnUrl: string;
   taskSize?: number;
   quantity?: number;
+  clickId?: string;
 }
 
 function normalizeSource(value: unknown): string {
@@ -36,6 +38,7 @@ export function buildPendingCheckout({
   returnUrl,
   taskSize,
   quantity,
+  clickId,
 }: BuildPendingCheckoutInput): PendingCheckout {
   return {
     sku,
@@ -43,6 +46,7 @@ export function buildPendingCheckout({
     returnUrl: normalizeCheckoutReturnPath(returnUrl),
     taskSize: normalizeTaskSize(taskSize),
     quantity,
+    clickId,
     createdAt: Date.now(),
   };
 }
@@ -67,6 +71,7 @@ export function parsePendingCheckout(raw: string | null | undefined): PendingChe
       returnUrl,
       taskSize: normalizeTaskSize(parsed.taskSize),
       quantity: parsed.quantity === undefined ? undefined : quantity,
+      clickId: typeof parsed.clickId === 'string' ? parsed.clickId : undefined,
       createdAt: parsed.createdAt,
     };
   } catch {

@@ -36,7 +36,7 @@ const themes: Record<string, RecipientTheme> = {
     accent: '#5b8a8a',
     buttonGradient: 'linear-gradient(135deg, #5b8a8a 0%, #3d6b6b 50%, #5b8a8a 100%)',
     loadingMessage: 'Opening something heartfelt...',
-    reply: { label: 'Reply: I forgive you', href: '/thankyou/', emoji: '🤍' },
+    reply: { label: 'Write a reply', href: '/thankyou/', emoji: '🤍' },
     footerEmoji: '🕊️',
   },
   birthday: {
@@ -109,6 +109,7 @@ const aliasMap: Record<string, string> = {
   valentine: 'love',
   'marriage-anniversary': 'anniversary',
   wedding: 'anniversary',
+  'sorry-link': 'sorry',
   apology: 'sorry',
   'forgive-me': 'sorry',
   'happy-birthday': 'birthday',

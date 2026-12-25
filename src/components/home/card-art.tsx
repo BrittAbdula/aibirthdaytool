@@ -16,7 +16,8 @@ export function PaperGrain({ id, className }: { id: string; className?: string }
   );
 }
 
-export function WaxSeal({ className }: { className?: string }) {
+/** Recolour with --wax and --wax-ink; the shading follows. */
+export function WaxSeal({ className, letter = "M" }: { className?: string; letter?: string }) {
   const blob =
     "M32 3c6 0 8 3.4 13 4.6 5 1.2 9 4 10.6 9 1.7 5.2-.8 8.6 0 13.6.7 4.7 4 8.2 2 13-2 4.9-6.2 6.3-10 9-3.9 2.7-6.3 6.6-11.8 6.6-5.4 0-8.2-3.6-12.9-5.4-4.8-1.8-9.5-2.5-11.8-7.3-2.2-4.7.6-8.5.2-13.5-.4-4.8-3-8.7-1-13.3 2-4.8 6.3-6 10.4-8.4C24.8 8.5 26.4 3 32 3Z";
   return (
@@ -24,13 +25,13 @@ export function WaxSeal({ className }: { className?: string }) {
       <clipPath id="seal-clip">
         <path d={blob} />
       </clipPath>
-      <path d={blob} fill="#A03053" stroke="#8C2247" strokeWidth="1.6" />
+      <path d={blob} style={{ fill: "var(--wax, #A03053)", stroke: "color-mix(in srgb, var(--wax, #A03053) 84%, black)" }} strokeWidth="1.6" />
       {/* bottom shade + top light, clipped to the wax blob */}
       <g clipPath="url(#seal-clip)">
-        <ellipse cx="34" cy="57" rx="26" ry="10" fill="#8C2247" opacity="0.5" />
-        <ellipse cx="26" cy="9" rx="20" ry="7" fill="#D96A8E" opacity="0.55" />
+        <ellipse cx="34" cy="57" rx="26" ry="10" style={{ fill: "color-mix(in srgb, var(--wax, #A03053) 80%, black)" }} opacity="0.5" />
+        <ellipse cx="26" cy="9" rx="20" ry="7" style={{ fill: "color-mix(in srgb, var(--wax, #A03053) 62%, white)" }} opacity="0.55" />
       </g>
-      <circle cx="32" cy="32" r="18.5" fill="none" stroke="#FBD3DF" strokeWidth="1.4" opacity="0.5" />
+      <circle cx="32" cy="32" r="18.5" fill="none" style={{ stroke: "var(--wax-ink, #FBD3DF)" }} strokeWidth="1.4" opacity="0.5" />
       <text
         x="32"
         y="41"
@@ -39,9 +40,9 @@ export function WaxSeal({ className }: { className?: string }) {
         fontStyle="italic"
         fontWeight="600"
         fontSize="26"
-        fill="#FBD3DF"
+        style={{ fill: "var(--wax-ink, #FBD3DF)" }}
       >
-        M
+        {letter}
       </text>
     </svg>
   );

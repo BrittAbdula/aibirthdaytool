@@ -1,6 +1,7 @@
 "use client"
 
 import { useCallback, useEffect, useState } from "react"
+import type { PreparedRewardedAd } from "@/lib/rewarded-ad"
 import { useSession } from "next-auth/react"
 
 export interface QuotaSnapshot {
@@ -13,6 +14,10 @@ export interface QuotaSnapshot {
   dailyRemaining?: number | null
   dailyAllowance: number | null
   packRemaining: number
+  rewardedAdsConfigured?: boolean
+  rewardedAdUnit?: string
+  trialRemaining?: number
+  adRemaining?: number
   canEarnAdReward: boolean
   adRewardsLeftToday?: number
   label: string
@@ -49,19 +54,30 @@ export function useQuota() {
     void refresh()
   }, [refresh, status])
 
-  const earnAdReward = useCallback(async (): Promise<
+  const earnAdReward = useCallback(async (ad: PreparedRewardedAd): Promise<
     { ok: true; cardsEarned: number } | { ok: false; message: string }
   > => {
     try {
-      const response = await fetch("/api/ad-reward", { method: "POST" })
+      const start = await fetch("/api/ad-reward", {
+        method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ action: "start" }),
+      })
+      const session = await start.json()
+      if (!start.ok) return { ok: false, message: session.message || "No ad is available right now." }
+      await ad.show()
+      const response = await fetch("/api/ad-reward", {
+        method: "POST", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ action: "complete", nonce: session.nonce }),
+      })
       const data = await response.json()
       if (!response.ok) {
         return { ok: false, message: data.message || "Could not add a card right now." }
       }
-      await refresh()
       return { ok: true, cardsEarned: data.cardsEarned }
-    } catch {
-      return { ok: false, message: "Could not add a card right now." }
+    } catch (error) {
+      return { ok: false, message: error instanceof Error ? error.message : "Could not add a card right now." }
+    } finally {
+      ad.dispose()
+      await refresh()
     }
   }, [refresh])
 

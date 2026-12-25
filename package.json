@@ -46,7 +46,20 @@
     "test:pricing-quota": "ts-node --compiler-options '{\"module\":\"commonjs\",\"moduleResolution\":\"node\"}' scripts/pricing-quota.test.ts",
     "test:credits": "ts-node --compiler-options '{\"module\":\"commonjs\",\"moduleResolution\":\"node\"}' scripts/test-credits.ts",
     "test:gallery-navigation": "ts-node -r ./scripts/register-alias.js --compiler-options '{\"module\":\"commonjs\",\"moduleResolution\":\"node\"}' scripts/gallery-navigation.test.ts",
-    "test:nav-config": "ts-node -r ./scripts/register-alias.js --compiler-options '{\"module\":\"commonjs\",\"moduleResolution\":\"node\"}' scripts/nav-config.test.ts"
+    "test:nav-config": "ts-node -r ./scripts/register-alias.js --compiler-options '{\"module\":\"commonjs\",\"moduleResolution\":\"node\"}' scripts/nav-config.test.ts",
+    "test:generation-billing": "ts-node --compiler-options '{\"module\":\"commonjs\",\"moduleResolution\":\"node\"}' scripts/generation-billing.test.ts",
+    "test:rewarded-ad": "ts-node --compiler-options '{\"module\":\"commonjs\",\"moduleResolution\":\"node\"}' scripts/rewarded-ad.test.ts",
+    "generations:reconcile": "ts-node --compiler-options '{\"module\":\"commonjs\",\"moduleResolution\":\"node\"}' scripts/reconcile-generations.ts",
+    "interactive:assets": "node scripts/compile-interactive-assets.mjs",
+    "test:live-card": "ts-node --compiler-options '{\"module\":\"commonjs\",\"moduleResolution\":\"node\"}' scripts/live-card.test.ts",
+    "test:envelope": "ts-node --compiler-options '{\"module\":\"commonjs\",\"moduleResolution\":\"node\"}' scripts/envelope.test.ts",
+    "test:my-cards": "ts-node -r ./scripts/register-alias.js --compiler-options '{\"module\":\"commonjs\",\"moduleResolution\":\"node\"}' scripts/my-cards.test.ts",
+    "test:card-text": "ts-node -r ./scripts/register-alias.js --compiler-options '{\"module\":\"commonjs\",\"moduleResolution\":\"node\"}' scripts/card-text.test.ts",
+    "test:proxy-svg": "ts-node --compiler-options '{\"module\":\"commonjs\",\"moduleResolution\":\"node\"}' scripts/proxy-svg.test.ts",
+    "test:interactive-card": "ts-node --compiler-options '{\"module\":\"commonjs\",\"moduleResolution\":\"node\"}' scripts/interactive-card.test.ts && ts-node -r ./scripts/register-alias.js --compiler-options '{\"module\":\"commonjs\",\"moduleResolution\":\"node\"}' scripts/interactive-card-routes.test.ts",
+    "study:interactive-cards": "ts-node --compiler-options '{\"module\":\"commonjs\",\"moduleResolution\":\"node\"}' scripts/interactive-card-study.ts",
+    "prebuild": "pnpm interactive:assets && pnpm interactive:samples",
+    "interactive:samples": "ts-node --compiler-options '{\"module\":\"commonjs\",\"moduleResolution\":\"node\"}' scripts/compile-interactive-samples.ts"
   },
   "dependencies": {
     "@auth/prisma-adapter": "^2.11.2",
@@ -82,6 +95,8 @@
     "next": "15.5.18",
     "next-auth": "5.0.0-beta.30",
     "openai": "^4.104.0",
+    "postcss": "8.5.15",
+    "postcss-selector-parser": "6.1.2",
     "react": "^18.3.1",
     "react-day-picker": "^8.10.2",
     "react-device-detect": "^2.2.3",
@@ -95,6 +110,7 @@
     "zod": "^3.25.76"
   },
   "devDependencies": {
+    "@electric-sql/pglite": "^0.5.8",
     "@opennextjs/cloudflare": "1.20.1",
     "@types/node": "^20.19.41",
     "@types/react": "^18.3.28",
@@ -102,7 +118,6 @@
     "dotenv": "^17.4.2",
     "eslint": "^8.57.1",
     "eslint-config-next": "15.5.18",
-    "postcss": "^8.5.15",
     "prisma": "6.19.0",
     "tailwindcss": "^3.4.19",
     "ts-node": "^10.9.2",

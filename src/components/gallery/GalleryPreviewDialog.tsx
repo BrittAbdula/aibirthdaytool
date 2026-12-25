@@ -1,31 +1,65 @@
 'use client'
 
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState, type CSSProperties } from 'react'
 import Link from 'next/link'
-import { Check, Copy, ExternalLink, PenLine, Sparkles } from 'lucide-react'
+import { ArrowLeft, ArrowRight, Check, Copy } from 'lucide-react'
+import { CardPicture, isVideoUrl } from '@/components/CardPicture'
+import InteractiveCard from '@/components/InteractiveCard'
+import RecipientMessage from '@/components/recipient/RecipientMessage'
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from '@/components/ui/dialog'
 import type { Card } from '@/lib/cards'
+import { stationeryFor } from '@/lib/envelope'
 import { buildInspirationHref } from '@/lib/gallery-navigation'
-import { buildCardPreviewAlt, buildCardPreviewTitle } from '@/lib/seo'
-import { isVideoUrl } from './GalleryCard'
+import { isInteractiveCardUrl } from '@/lib/interactive-card/document'
+import { buildCardPreviewAlt, forRecipient, getSeoCardTypeLabel } from '@/lib/seo'
+import { readStudioDraft, saveStudioDraft } from '@/lib/studio-draft'
+import './gallery.css'
 
 interface GalleryPreviewDialogProps {
+  /** Everything on the shelves, in order, so people can keep walking along them. */
+  cards: Card[]
   card: Card | null
-  open: boolean
-  onOpenChange: (open: boolean) => void
+  onCardChange: (card: Card | null) => void
+  /** Called when only a few cards are left to look at. */
+  onNearEnd?: () => void
 }
 
-const secondaryActionClass =
-  'inline-flex min-h-11 items-center justify-center gap-1.5 rounded-full border border-[#F1D6DF] px-3 text-xs font-semibold text-[#202A3D] transition-colors hover:bg-[#FFF1F5]'
-
-export function GalleryPreviewDialog({ card, open, onOpenChange }: GalleryPreviewDialogProps) {
+export function GalleryPreviewDialog({ cards, card, onCardChange, onNearEnd }: GalleryPreviewDialogProps) {
   const [copied, setCopied] = useState(false)
+  const [name, setName] = useState('')
+  const [direction, setDirection] = useState<'next' | 'previous' | undefined>()
+  const touch = useRef<{ x: number; y: number } | null>(null)
+  const index = card ? cards.findIndex((item) => item.id === card.id) : -1
+  const previous = index > 0 ? cards[index - 1] : undefined
+  const next = index >= 0 ? cards[index + 1] : undefined
+  const open = card !== null
+
+  useEffect(() => { if (open) setName((current) => current || readStudioDraft().recipientName || '') }, [open])
+
+  useEffect(() => {
+    if (index >= 0 && index >= cards.length - 4) onNearEnd?.()
+  }, [index, cards.length, onNearEnd])
+
+  // The neighbours are ready before anyone asks for them.
+  useEffect(() => {
+    for (const neighbour of [previous, next]) {
+      if (neighbour?.r2Url && !isVideoUrl(neighbour.r2Url) && !isInteractiveCardUrl(neighbour.r2Url)) new Image().src = neighbour.r2Url
+    }
+  }, [previous, next])
 
   useEffect(() => {
     if (!copied) return
     const timeout = setTimeout(() => setCopied(false), 1600)
     return () => clearTimeout(timeout)
   }, [copied])
+
+  const go = (way: 'next' | 'previous') => {
+    const target = way === 'next' ? next : previous
+    if (!target) return
+    setDirection(way)
+    setCopied(false)
+    onCardChange(target)
+  }
 
   const copyMessage = async () => {
     if (!card?.message) return
@@ -37,83 +71,72 @@ export function GalleryPreviewDialog({ card, open, onOpenChange }: GalleryPrevie
     }
   }
 
+  const type = card ? getSeoCardTypeLabel(card.cardType) : ''
+  const recipient = forRecipient(card?.relationship)
+  const typed = name.trim()
+
   return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="max-h-[92svh] w-[calc(100%-1.5rem)] max-w-3xl overflow-y-auto rounded-2xl border-[#F1D6DF] bg-white p-0 sm:rounded-2xl">
+    <Dialog open={open} onOpenChange={(isOpen) => { if (!isOpen) { setDirection(undefined); onCardChange(null) } }}>
+      <DialogContent
+        className="look"
+        onOpenAutoFocus={(event) => { event.preventDefault(); (event.currentTarget as HTMLElement).focus() }}
+        onKeyDown={(event) => {
+          if ((event.target as HTMLElement).tagName === 'INPUT') return
+          if (event.key === 'ArrowRight') go('next')
+          if (event.key === 'ArrowLeft') go('previous')
+        }}
+      >
         {card && (
-          <div className="grid md:grid-cols-[minmax(0,1.1fr)_minmax(260px,0.9fr)]">
-            <div className="flex items-center justify-center bg-[#FFF8F6] p-4 md:p-6">
-              {card.r2Url ? (
-                isVideoUrl(card.r2Url) ? (
-                  <video
-                    src={card.r2Url}
-                    controls
-                    autoPlay
-                    muted
-                    loop
-                    playsInline
-                    aria-label={buildCardPreviewAlt(card.cardType, card.relationship)}
-                    className="max-h-[52svh] w-auto max-w-full rounded-lg border border-[#F1D6DF] bg-white md:max-h-[72svh]"
-                  />
-                ) : (
-                  // eslint-disable-next-line @next/next/no-img-element
-                  <img
-                    src={card.r2Url}
-                    alt={buildCardPreviewAlt(card.cardType, card.relationship)}
-                    className="max-h-[52svh] w-auto max-w-full rounded-lg border border-[#F1D6DF] bg-white md:max-h-[72svh]"
-                  />
-                )
-              ) : (
-                <p className="text-sm text-[#8A93A6]">Preview unavailable</p>
-              )}
+          <>
+            <div className="look-stage" style={{ '--desk': stationeryFor(card.cardType).desk } as CSSProperties}
+              onTouchStart={(event) => { touch.current = { x: event.touches[0].clientX, y: event.touches[0].clientY } }}
+              onTouchEnd={(event) => {
+                if (!touch.current) return
+                const x = event.changedTouches[0].clientX - touch.current.x
+                const y = event.changedTouches[0].clientY - touch.current.y
+                touch.current = null
+                if (Math.abs(x) > 50 && Math.abs(x) > Math.abs(y) * 1.5) go(x < 0 ? 'next' : 'previous')
+              }}>
+              <div key={card.id} className="look-card" data-direction={direction}>
+                {!card.r2Url ? <p className="card-missing">Preview unavailable</p>
+                  : isInteractiveCardUrl(card.r2Url) ? <div className="look-play"><InteractiveCard src={card.r2Url} className="h-full max-h-none" /></div>
+                  : <CardPicture src={card.r2Url} alt={buildCardPreviewAlt(card.cardType, card.relationship)} controls priority />}
+              </div>
+              <button type="button" onClick={() => go('previous')} disabled={!previous} aria-label="Previous card" className="look-step left-3"><ArrowLeft aria-hidden /></button>
+              <button type="button" onClick={() => go('next')} disabled={!next} aria-label="Next card" className="look-step right-3"><ArrowRight aria-hidden /></button>
             </div>
 
-            <div className="flex flex-col gap-4 p-5 pr-12 md:p-6 md:pr-12">
-              <div>
-                <p className="text-xs font-semibold uppercase tracking-[0.2em] text-primary">Public card</p>
-                <DialogTitle className="mt-2 font-serif text-2xl font-semibold leading-tight text-[#202A3D]">
-                  {buildCardPreviewTitle(card.cardType, card.relationship)}
-                </DialogTitle>
-                <DialogDescription className="mt-2 text-sm leading-6 text-[#6B7280]">
-                  Start from this card, or open the page a recipient would see.
-                </DialogDescription>
-              </div>
+            <div className="look-side">
+              <DialogTitle className="pr-10 font-serif text-[1.75rem] font-semibold leading-[1.1] tracking-tight text-[#202A3D] text-balance">
+                {type} card {recipient}
+              </DialogTitle>
+              <DialogDescription className="sr-only">A public card. Use the arrow keys to see the next one.</DialogDescription>
 
-              {card.message && (
-                <blockquote className="rounded-lg border border-[#F1D6DF] bg-[#FFF8F6] p-3">
-                  <p className="line-clamp-6 whitespace-pre-line text-sm leading-6 text-[#47536B]">{card.message}</p>
-                  <button
-                    type="button"
-                    onClick={() => void copyMessage()}
-                    className="mt-2 inline-flex min-h-9 items-center gap-1.5 text-xs font-semibold text-primary hover:underline"
-                  >
-                    {copied ? <Check className="h-3.5 w-3.5" aria-hidden /> : <Copy className="h-3.5 w-3.5" aria-hidden />}
-                    {copied ? 'Copied' : 'Copy message'}
+              {card.message?.trim() && (
+                <div className="look-words">
+                  <div className="look-letter"><RecipientMessage message={card.message} /></div>
+                  <button type="button" onClick={() => void copyMessage()} className="mt-2 inline-flex min-h-11 items-center gap-1.5 text-sm font-semibold text-primary underline-offset-4 hover:underline">
+                    {copied ? <Check className="h-4 w-4" aria-hidden /> : <Copy className="h-4 w-4" aria-hidden />}
+                    {copied ? 'Copied' : 'Copy these words'}
                   </button>
-                </blockquote>
+                </div>
               )}
 
-              <div className="mt-auto grid gap-2">
-                <Link
-                  href={buildInspirationHref(card)}
-                  className="inline-flex min-h-11 items-center justify-center gap-2 rounded-full bg-primary px-4 text-sm font-semibold text-white transition-colors hover:bg-primary/90"
-                >
-                  <Sparkles className="h-4 w-4" aria-hidden />
-                  Make one like this
+              <div className="md:mt-auto">
+                <label className="block font-semibold text-[#202A3D]">
+                  Who is yours for?
+                  <input value={name} onChange={(event) => setName(event.target.value)} maxLength={60} placeholder="Their name" autoComplete="off" className="look-name" />
+                </label>
+                <Link href={buildInspirationHref(card)} onClick={() => { if (typed) saveStudioDraft(typed) }} className="look-make">
+                  <span className="truncate">{typed ? `Make one for ${typed}` : 'Make one like this'}</span>
                 </Link>
-                <div className="grid grid-cols-2 gap-2">
-                  <Link href={`/${card.cardType}/edit/${card.id}/`} className={secondaryActionClass}>
-                    <PenLine className="h-4 w-4" aria-hidden />
-                    Edit this card
-                  </Link>
-                  <a href={`/to/${card.id}/`} target="_blank" rel="noopener noreferrer" className={secondaryActionClass}>
-                    <ExternalLink className="h-4 w-4" aria-hidden />
-                    Open card page
-                  </a>
-                </div>
+                <p className="mt-3 flex flex-wrap gap-x-5 text-sm text-[#525B70]">
+                  <a href={`/to/${card.id}/`} target="_blank" rel="noopener noreferrer">Open it as a letter</a>
+                  <Link href={`/${card.cardType}/edit/${card.id}/`}>Edit this card</Link>
+                </p>
               </div>
             </div>
-          </div>
+          </>
         )}
       </DialogContent>
     </Dialog>

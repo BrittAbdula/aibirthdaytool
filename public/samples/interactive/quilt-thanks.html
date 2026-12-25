@@ -1,0 +1,397 @@
+<!doctype html><html lang="en" data-free-design data-pending><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta http-equiv="Content-Security-Policy" content="default-src &#39;none&#39;; script-src &#39;sha256-7g8PXyO/kRtuMLXpOChtcRRaZpv6DqaaJt67T3Aw7Ig=&#39;; style-src &#39;unsafe-inline&#39; https://fonts.googleapis.com; font-src https://fonts.gstatic.com; base-uri &#39;none&#39;; form-action &#39;none&#39;; object-src &#39;none&#39;"><title>You made room</title><link id="card-fonts" rel="stylesheet" media="print" href="https://fonts.googleapis.com/css2?family=Fraunces&family=Manrope&display=swap"><style>
+:root{--ground:#f4efe4;--ink:#272522;--accent:#c85d4b;background:var(--ground);color:var(--ink)}
+*{box-sizing:border-box}body{margin:0}main.design{isolation:isolate;position:relative;width:100%;max-width:500px;min-height:100svh;margin:auto;padding:24px;display:flex;flex-direction:column;gap:18px;background:var(--ground);font:17px/1.5 'Manrope',system-ui,sans-serif}
+[data-slot]{white-space:pre-wrap;overflow-wrap:anywhere;flex-shrink:0}h1{font-size:42px;line-height:1.1;margin:0}p{margin:0 0 .7em}[data-slot="closing"]{font-size:16px}[data-slot="reveal"]{font-size:20px}[data-slot="controls"]{text-align:center}
+[data-act]{cursor:pointer;touch-action:manipulation;flex-shrink:0;border:0;background:transparent;color:inherit;min-height:44px;min-width:44px;padding:0}
+.touch-hint,.replay{font:inherit;font-size:14px;background:transparent;border:0;border-bottom:1px solid currentColor;color:inherit;min-height:44px;padding:8px 12px;cursor:pointer}button:focus-visible{outline:2px dashed currentColor;outline-offset:4px}
+</style><style>.design {
+  --paper-shadow: rgba(39, 37, 34, 0.16);
+  box-sizing: border-box;
+  min-height: 100%;
+  padding: clamp(28px, 7vw, 52px) 24px 28px;
+  background:
+    radial-gradient(circle at 90% 8%, rgba(200, 93, 75, 0.08) 0 1px, transparent 2px),
+    var(--ground);
+  color: var(--ink);
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 0;
+  overflow: hidden;
+}
+
+.design .title {
+  box-sizing: border-box;
+  max-width: 330px;
+  margin: 0 0 clamp(18px, 4vh, 30px);
+  font-family: "Fraunces", Georgia, serif;
+  font-size: clamp(42px, 12vw, 68px);
+  font-weight: 700;
+  line-height: 0.94;
+  letter-spacing: 0;
+}
+
+.design .message {
+  max-width: 310px;
+  margin: 0 0 clamp(22px, 5vh, 38px);
+  font-family: "Manrope", Arial, sans-serif;
+  font-size: clamp(18px, 5vw, 23px);
+  line-height: 1.4;
+  letter-spacing: 0;
+}
+
+.design .message p {
+  margin: 0;
+}
+
+.design .message p + p {
+  margin-top: 4px;
+}
+
+.design .quilt-button {
+  display: block;
+  width: min(100%, 292px);
+  min-height: 44px;
+  margin: 0 auto clamp(24px, 5vh, 38px);
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--ink);
+  cursor: pointer;
+  touch-action: manipulation;
+}
+
+.design .quilt-button:focus-visible {
+  outline: 3px solid var(--accent);
+  outline-offset: 7px;
+}
+
+.design .quilt-frame {
+  position: relative;
+  display: block;
+  width: 100%;
+  aspect-ratio: 1.32;
+  padding: 14px;
+  box-sizing: border-box;
+  background: #e2d4b9;
+  border: 1px solid rgba(39, 37, 34, 0.6);
+  box-shadow: 7px 8px 0 var(--paper-shadow);
+  transform: rotate(-2deg);
+  animation: quilt-breathe 4.5s ease-in-out infinite;
+}
+
+.design .quilt-grid {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  grid-template-rows: repeat(3, 1fr);
+  width: 100%;
+  height: 100%;
+  border: 2px solid var(--ink);
+}
+
+.design .quilt-grid i {
+  display: block;
+  border: 1px solid var(--ink);
+  background: #d7775e;
+}
+
+.design .quilt-grid i:nth-child(2),.design .quilt-grid i:nth-child(6),.design .quilt-grid i:nth-child(7) {
+  background: #6c8b82;
+}
+
+.design .quilt-grid i:nth-child(3),.design .quilt-grid i:nth-child(8) {
+  background: #e4ad58;
+}
+
+.design .quilt-grid i:nth-child(4),.design .quilt-grid i:nth-child(9) {
+  background: #9b5d68;
+}
+
+.design .quilt-grid i:nth-child(5) {
+  background: #f0d8a8;
+}
+
+.design .quilt-stitch {
+  position: absolute;
+  inset: 7px;
+  border: 1px dashed rgba(39, 37, 34, 0.72);
+  pointer-events: none;
+}
+
+.design .quilt-corner {
+  position: absolute;
+  right: 13px;
+  bottom: 13px;
+  width: 35%;
+  height: 35%;
+  background: #f0d8a8;
+  border: 2px solid var(--ink);
+  transform: rotate(8deg) translate(8px, 8px);
+  transform-origin: right bottom;
+  box-shadow: -4px -4px 0 rgba(39, 37, 34, 0.18);
+  transition: transform 700ms cubic-bezier(.2,.8,.2,1), background 700ms ease;
+}
+
+.design .closing {
+  margin: 0 0 10px;
+  font-family: "Fraunces", Georgia, serif;
+  font-size: clamp(22px, 6vw, 29px);
+  line-height: 1.1;
+}
+
+.design .reveal {
+  max-width: 320px;
+  min-height: 1.3em;
+  margin: 0 0 18px;
+  font-family: "Manrope", Arial, sans-serif;
+  font-size: 16px;
+  line-height: 1.45;
+  opacity: 0;
+  transform: translateY(6px);
+  transition: opacity 500ms ease, transform 500ms ease;
+}
+
+[data-revealed] .design .quilt-corner {
+  background: var(--accent);
+  transform: rotate(-17deg) translate(-13px, -12px);
+}
+
+[data-revealed] .design .reveal {
+  opacity: 1;
+  transform: translateY(0);
+}
+
+.design .controls {
+  margin-top: auto;
+  font-family: "Manrope", Arial, sans-serif;
+  font-size: 14px;
+  line-height: 1.35;
+}
+
+.design .controls button {
+  min-height: 44px;
+  margin: 0 8px 0 0;
+  padding: 8px 12px;
+  border: 1px solid var(--ink);
+  border-radius: 2px;
+  background: transparent;
+  color: var(--ink);
+  font: inherit;
+  cursor: pointer;
+}
+
+.design .controls button:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 3px;
+}
+
+@keyframes quilt-breathe {
+  0%, 100% {
+    transform: rotate(-2deg) translateY(0);
+  }
+  50% {
+    transform: rotate(-1deg) translateY(-4px);
+  }
+}
+
+@media (max-width: 340px) {
+  .design {
+    padding-top: 24px;
+  }
+
+  .design .title {
+    font-size: 40px;
+  }
+
+  .design .message {
+    margin-bottom: 20px;
+  }
+
+  .design .quilt-button {
+    width: min(100%, 258px);
+    margin-bottom: 22px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .design .quilt-frame,.design .quilt-corner,.design .reveal {
+    animation: none;
+    transition: none;
+  }
+}</style><style>
+[hidden]{display:none!important}html[data-pending] [data-slot="reveal"]{visibility:hidden!important}
+.design>[data-slot]{position:relative;z-index:2}.design>[data-act]{position:relative;z-index:1}.design::before,.design::after{pointer-events:none!important;z-index:0!important}
+[data-slot]::before,[data-slot]::after,[data-slot] *::before,[data-slot] *::after{content:none!important}
+:lang(zh) [data-slot="headline"],:lang(ja) [data-slot="headline"]{line-height:1.35;letter-spacing:0}
+:lang(ar) .design,:lang(he) .design{direction:rtl}
+html[data-still] *,html[data-still] *::before,html[data-still] *::after{animation:none!important;transition:none!important}
+@media(prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style></head><body><main class="design"><h1 class="title" data-slot="headline">You made room</h1><div class="message" data-slot="lines"><p>for every version of me.</p><p>Thank you.</p></div><button class="quilt-button" data-act="tap" type="button" aria-controls="surprise" aria-label="Tap the quilt here"><span class="quilt-frame"><span class="quilt-grid"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></span><span class="quilt-stitch"></span><span class="quilt-corner"></span></span></button><div class="closing" data-slot="closing">With love, Sam</div><div class="reveal" data-slot="reveal" id="surprise" aria-live="polite">A little corner of the quilt you made from my old shirts, still holding every version of me.</div><div class="controls" data-slot="controls"><button type="button" class="touch-hint">Tap the quilt here</button><button type="button" class="replay" hidden>Replay</button></div></main><script>// Runs on the actual recipient viewport, including after font swaps and reveals.
+// The model controls art direction; this layer protects readable, reachable content.
+(() => {
+  if (!document.documentElement.hasAttribute('data-free-design')) return;
+  const root = document.querySelector('.design');
+  const corrections = new Set();
+  const force = (node, styles) => Object.entries(styles).forEach(([key, value]) => node.style.setProperty(key, value, 'important'));
+  const rgba = value => {
+    if (!/^rgba?\(/.test(value)) return null;
+    const values = value.match(/[\d.]+/g)?.map(Number);
+    return values && values.length >= 3 ? [...values.slice(0, 3), values[3] ?? 1] : null;
+  };
+  const luminance = color => color.slice(0, 3).map(n => n / 255).map(v => v <= .04045 ? v / 12.92 : ((v + .055) / 1.055) ** 2.4)
+    .reduce((sum, v, i) => sum + v * [.2126, .7152, .0722][i], 0);
+  const ratio = (a, b) => (Math.max(luminance(a), luminance(b)) + .05) / (Math.min(luminance(a), luminance(b)) + .05);
+  const readable = { 'box-sizing': 'border-box', opacity: '1', visibility: 'visible', filter: 'none', 'mix-blend-mode': 'normal',
+    transform: 'none', scale: 'none', rotate: 'none', translate: 'none', animation: 'none', transition: 'none',
+    'clip-path': 'none', mask: 'none', 'box-shadow': 'none', 'text-shadow': 'none', '-webkit-text-stroke': '0', 'text-indent': '0',
+    'white-space': 'pre-wrap', 'overflow-wrap': 'anywhere', 'word-break': 'normal', 'writing-mode': 'horizontal-tb' };
+  function protect() {
+    force(root, { ...readable, display: getComputedStyle(root).display === 'grid' ? 'grid' : 'flex', position: 'relative',
+      width: '100%', 'max-width': '500px', 'min-width': '0', height: 'auto', 'max-height': 'none', 'min-height': '100svh',
+      margin: '0 auto', overflow: 'clip', 'flex-direction': 'column' });
+    const ground = getComputedStyle(document.documentElement).backgroundColor;
+    const slots = [...root.querySelectorAll(':scope > [data-slot]')];
+    const textNodes = [];
+    for (const slot of slots) {
+      const appearance = { ...readable, visibility: slot.dataset.slot === 'reveal' && document.documentElement.hasAttribute('data-pending') ? 'hidden' : 'visible' };
+      const style = getComputedStyle(slot);
+      const own = rgba(style.backgroundColor);
+      const paper = own?.[3] === 1 ? style.backgroundColor : ground;
+      force(slot, { ...appearance, position: 'relative', inset: 'auto', 'z-index': '2', display: 'block',
+        'min-width': '0', 'max-width': '100%', height: 'auto', 'min-height': '0', 'max-height': 'none', overflow: 'visible',
+        'flex-shrink': '0', background: paper,
+        ...Object.fromEntries(['top', 'right', 'bottom', 'left'].map(side => [`padding-${side}`, Math.min(32, parseFloat(style.getPropertyValue(`padding-${side}`))) + 'px'])) });
+      const nodes = [slot, ...slot.querySelectorAll('p,button')];
+      for (const node of nodes) {
+        const computed = getComputedStyle(node);
+        const ink = rgba(computed.color);
+        const bg = rgba(paper);
+        const actual = ink ? ink.slice(0, 3).map((v, i) => v * ink[3] + bg[i] * (1 - ink[3])) : [0, 0, 0];
+        const good = ratio(actual, bg) >= 4.5;
+        const chosen = good ? actual : ratio([0, 0, 0], bg) > ratio([255, 255, 255], bg) ? [0, 0, 0] : [255, 255, 255];
+        if (!good) corrections.add('contrast');
+        const floor = slot.dataset.slot === 'headline' ? 26 : slot.dataset.slot === 'controls' ? 14 : 16;
+        const size = Math.max(floor, Math.min(slot.dataset.slot === 'headline' ? 80 : 28, parseFloat(computed.fontSize)));
+        const color = `rgb(${chosen.join(',')})`;
+        force(node, { ...appearance, color, '-webkit-text-fill-color': color, 'font-size': size + 'px',
+          'line-height': slot.dataset.slot === 'headline' ? (/^(zh|ja|ko)/.test(document.documentElement.lang) ? '1.35' : '1.15') : '1.5', 'letter-spacing': 'normal',
+          'word-spacing': 'normal', ...(node !== slot ? { background: 'transparent', position: 'relative', inset: 'auto', height: 'auto', 'max-height': 'none', overflow: 'visible' } : {}),
+          ...(node.tagName === 'P' && node !== slot ? { display: 'block', width: 'auto', 'max-width': '100%', 'min-width': '0', padding: '0', margin: '0 0 .7em' } : {}) });
+        if (node.tagName === 'BUTTON') force(node, { display: node.hidden ? 'none' : 'inline-block', 'min-width': '44px', 'min-height': '44px', 'pointer-events': 'auto' });
+        if (node.textContent.trim() && !node.hidden) textNodes.push({ node, contrast: ratio(chosen, bg) });
+      }
+    }
+    const action = root.querySelector('[data-act]');
+    const actionStyle = getComputedStyle(action);
+    force(action, { position: 'relative', inset: 'auto', transform: 'none', scale: 'none', rotate: 'none', translate: 'none',
+      'z-index': '1', display: ['none', 'contents'].includes(actionStyle.display) ? 'block' : actionStyle.display,
+      visibility: 'visible', opacity: '1', 'pointer-events': 'auto',
+      'min-width': Math.max(44, parseFloat(actionStyle.minWidth) || 0) + 'px',
+      'min-height': Math.max(44, parseFloat(actionStyle.minHeight) || 0) + 'px',
+      'max-width': '100%', 'flex-shrink': '0', overflow: 'hidden' });
+    const blocks = [...slots.filter(slot => slot.textContent.trim()), action];
+    const rects = blocks.map(node => node.getBoundingClientRect());
+    const outside = rects.some(r => r.left < 16 || r.right > innerWidth - 16 || r.width < 1 || r.top + scrollY < 0);
+    const collision = rects.some((a, i) => rects.some((b, j) => i < j && Math.min(a.right, b.right) - Math.max(a.left, b.left) > 1 && Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top) > 1));
+    if (outside || collision) {
+      corrections.add('layout');
+      force(root, { display: 'flex', 'flex-direction': 'column', gap: '18px', padding: '24px', 'align-items': 'stretch', 'justify-content': 'flex-start' });
+      for (const block of blocks) force(block, { width: 'auto', 'min-width': '0', 'max-width': '100%', margin: '0', 'flex-shrink': '0', order: '0', 'align-self': 'stretch' });
+      force(action, { width: '100%', height: '220px' });
+    }
+    document.documentElement.dataset.quality = corrections.size ? 'repaired' : 'passed';
+    window.__cardQualityReport = { corrections: [...corrections], minimumContrast: Math.min(...textNodes.map(item => item.contrast)) };
+  }
+  window.__protectCard = protect;
+  protect();
+  let frame;
+  const schedule = () => { cancelAnimationFrame(frame); frame = requestAnimationFrame(protect); };
+  addEventListener('resize', schedule);
+  document.fonts?.addEventListener('loadingdone', schedule);
+})();
+
+// Trusted, finite interaction shared by every generated card. No model scripts.
+(() => {
+  // A slow font stylesheet must never block the interaction script.
+  const fonts = document.getElementById('card-fonts');
+  if (fonts) {
+    const enableFonts = () => { fonts.media = 'all'; requestAnimationFrame(() => window.__protectCard?.()); };
+    fonts.addEventListener('load', enableFonts, { once: true });
+    if (fonts.sheet) enableFonts();
+  }
+  const root = document.documentElement;
+  const action = document.querySelector('[data-act]');
+  const reveal = document.querySelector('[data-slot="reveal"]');
+  const hint = document.querySelector('.touch-hint');
+  const replay = document.querySelector('.replay');
+  const still = root.hasAttribute('data-still');
+  let timer = 0;
+  let frame = 0;
+  let started = 0;
+  function report(event) {
+    if (!still && window.parent !== window) window.parent.postMessage({
+      type: 'mewtru-interactive', event, corrections: window.__cardQualityReport?.corrections || [],
+    }, '*');
+  }
+  function cancel() {
+    clearTimeout(timer);
+    cancelAnimationFrame(frame);
+    action.style.setProperty('--hold', '0');
+  }
+  function open() {
+    const alreadyOpen = root.hasAttribute('data-revealed');
+    cancel();
+    root.removeAttribute('data-pending');
+    root.setAttribute('data-revealed', '');
+    action.setAttribute('data-done', '');
+    action.setAttribute('aria-expanded', 'true');
+    reveal.removeAttribute('aria-hidden');
+    hint.hidden = true;
+    replay.hidden = still;
+    window.__protectCard?.();
+    if (!alreadyOpen) report('reveal');
+  }
+  function reset() {
+    cancel();
+    root.removeAttribute('data-revealed');
+    root.setAttribute('data-pending', '');
+    action.removeAttribute('data-done');
+    action.setAttribute('aria-expanded', 'false');
+    reveal.setAttribute('aria-hidden', 'true');
+    hint.hidden = false;
+    replay.hidden = true;
+    window.__protectCard?.();
+  }
+  if (still) { open(); return; }
+  reset();
+  window.addEventListener('message', event => {
+    if (event.source === window.parent && event.data === 'mewtru-interactive-ready') report('ready');
+  });
+  report('ready');
+  // Sandboxed iframe key events do not bubble to a preview dialog's close handler.
+  document.addEventListener('keydown', event => { if (event.key === 'Escape') { cancel(); report('dismiss'); } });
+  action.addEventListener('click', e => {
+    // Native keyboard/assistive clicks open immediately, including hold cards.
+    if (action.dataset.act === 'tap' || e.detail === 0) open();
+  });
+  if (action.dataset.act === 'hold') {
+    action.addEventListener('pointerdown', e => {
+      if (e.button !== 0) return;
+      cancel();
+      action.setPointerCapture(e.pointerId);
+      started = performance.now();
+      const tick = () => {
+        action.style.setProperty('--hold', String(Math.min(1, (performance.now() - started) / 1100)));
+        frame = requestAnimationFrame(tick);
+      };
+      tick();
+      timer = setTimeout(open, 1100);
+    });
+    ['pointerup', 'pointercancel', 'lostpointercapture', 'blur'].forEach(event => action.addEventListener(event, cancel));
+    document.addEventListener('visibilitychange', () => { if (document.hidden) cancel(); });
+  }
+  // The visible hint doubles as a tap alternative for people who cannot hold.
+  hint.addEventListener('click', open);
+  replay.addEventListener('click', () => { reset(); report('replay'); action.focus(); });
+})();
+</script></body></html>

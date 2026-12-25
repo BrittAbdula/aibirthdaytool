@@ -16,7 +16,7 @@ import {
   buildCheckoutRedirectUrls,
   normalizeCheckoutReturnPath,
 } from '../src/lib/pricing/checkout';
-import { resolvePaywallOffer } from '../src/lib/pricing/paywall';
+import { describeOfferSku, describeShortage, resolvePaywallOffer } from '../src/lib/pricing/paywall';
 
 // --- catalog ---
 assert.equal(formatPrice(SKUS.pack_20.amountCents), '$2.99');
@@ -128,5 +128,15 @@ const redirects = buildCheckoutRedirectUrls('https://mewtrucard.com/', '/birthda
 assert.equal(redirects.successUrl, 'https://mewtrucard.com/birthday?status=success&session_id={CHECKOUT_SESSION_ID}');
 assert.equal(redirects.cancelUrl, 'https://mewtrucard.com/birthday?status=cancelled');
 assert.equal(redirects.successUrl.includes('Ana'), false);
+
+// The offer says what is really missing, and never promises more than a plan gives.
+assert.equal(describeShortage({ remaining: 0 }).title, 'You’re out of cards');
+assert.match(describeShortage({ remaining: 0, canWatchAd: true }).description, /^Watch an ad/);
+assert.equal(describeShortage({ remaining: 3, needed: 5 }).title, 'You need 5 cards for this');
+assert.match(describeShortage({ remaining: 3, needed: 5 }).description, /^You have 3 left/);
+assert.equal(describeShortage({ remaining: null }).title, resolvePaywallOffer('daily_limit').title);
+assert.equal(describeShortage({ remaining: 5, needed: 5 }).title, resolvePaywallOffer('daily_limit').title);
+assert.match(describeOfferSku('pack_20', 'video'), /^Enough for \d+ videos$/);
+assert.match(describeOfferSku('pack_20', 'daily_limit'), /per card/);
 
 console.log('pricing rules ok');

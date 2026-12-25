@@ -15,6 +15,8 @@ import {
 
 const stripe = new Stripe(process.env.STRIPE_SECRET_KEY || '', {
   apiVersion: '2025-08-27.basil',
+  httpClient: Stripe.createFetchHttpClient(),
+  timeout: 20_000,
 });
 
 function isUniqueConstraintError(error: unknown): boolean {
@@ -25,7 +27,7 @@ function toJson(value: unknown): Prisma.InputJsonValue {
   return JSON.parse(JSON.stringify(value)) as Prisma.InputJsonValue;
 }
 
-function getStripeLogData(prepared: PreparedStripeEvent) {
+function getStripeLogData(prepared: PreparedSubscriptionEvent | PreparedPackPurchaseEvent) {
   if (prepared.kind === 'pack') {
     const session = prepared.session;
     return {
@@ -265,6 +267,25 @@ async function persistStripeEvent(
       });
       if (existingEvent) return 'duplicate';
 
+      if (prepared.kind === 'checkout_diagnostic') {
+        const { event, session, userId, plan, outcome, errorCode } = prepared;
+        if (!await tx.user.findUnique({ where: { id: userId }, select: { id: true } })) return 'ignored';
+        const metadata = { eventId: event.id, paymentStatus: session.payment_status };
+        await tx.monetizationEvent.upsert({
+          where: { id: event.id },
+          create: {
+            id: event.id, eventType: outcome, userId, plan, source: session.metadata?.source || 'stripe_webhook',
+            stripeSessionId: session.id, errorCode, metadata, createdAt: new Date(event.created * 1000),
+          },
+          update: {},
+        });
+        await tx.stripeLog.create({ data: {
+          userId, eventId: event.id, eventType: event.type, objectId: session.id,
+          objectType: 'checkout.session', status: session.status, stripeLivemode: session.livemode,
+          stripePriceId: session.metadata?.priceId, rawData: { ...metadata, errorCode },
+        } });
+        return 'processed';
+      }
       return prepared.kind === 'pack'
         ? persistPackPurchase(prepared, tx)
         : persistSubscriptionEvent(prepared, tx);
@@ -284,8 +305,12 @@ export async function POST(request: Request) {
     webhookSecret: process.env.STRIPE_WEBHOOK_SECRET || '',
     env: process.env,
     client: {
+      findCheckoutForPaymentIntent: async (id) =>
+        (await stripe.checkout.sessions.list({ payment_intent: id, limit: 1 })).data[0] ?? null,
+      findCheckoutForSubscription: async (id) =>
+        (await stripe.checkout.sessions.list({ subscription: id, limit: 1 })).data[0] ?? null,
       constructEvent: (body, signature, secret) =>
-        stripe.webhooks.constructEvent(body, signature, secret),
+        stripe.webhooks.constructEventAsync(body, signature, secret, undefined, Stripe.createSubtleCryptoProvider()),
       retrieveSubscription: (subscriptionId) =>
         stripe.subscriptions.retrieve(subscriptionId, {
           expand: ['items.data.price'],

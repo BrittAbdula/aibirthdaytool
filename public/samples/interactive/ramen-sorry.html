@@ -1,0 +1,473 @@
+<!doctype html><html lang="en" data-free-design data-pending><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta http-equiv="Content-Security-Policy" content="default-src &#39;none&#39;; script-src &#39;sha256-7g8PXyO/kRtuMLXpOChtcRRaZpv6DqaaJt67T3Aw7Ig=&#39;; style-src &#39;unsafe-inline&#39; https://fonts.googleapis.com; font-src https://fonts.gstatic.com; base-uri &#39;none&#39;; form-action &#39;none&#39;; object-src &#39;none&#39;"><title>I ate your midnight ramen.</title><link id="card-fonts" rel="stylesheet" media="print" href="https://fonts.googleapis.com/css2?family=Fraunces&family=Manrope&display=swap"><style>
+:root{--ground:#F6E9D2;--ink:#241B17;--accent:#C9472C;background:var(--ground);color:var(--ink)}
+*{box-sizing:border-box}body{margin:0}main.design{isolation:isolate;position:relative;width:100%;max-width:500px;min-height:100svh;margin:auto;padding:24px;display:flex;flex-direction:column;gap:18px;background:var(--ground);font:17px/1.5 'Manrope',system-ui,sans-serif}
+[data-slot]{white-space:pre-wrap;overflow-wrap:anywhere;flex-shrink:0}h1{font-size:42px;line-height:1.1;margin:0}p{margin:0 0 .7em}[data-slot="closing"]{font-size:16px}[data-slot="reveal"]{font-size:20px}[data-slot="controls"]{text-align:center}
+[data-act]{cursor:pointer;touch-action:manipulation;flex-shrink:0;border:0;background:transparent;color:inherit;min-height:44px;min-width:44px;padding:0}
+.touch-hint,.replay{font:inherit;font-size:14px;background:transparent;border:0;border-bottom:1px solid currentColor;color:inherit;min-height:44px;padding:8px 12px;cursor:pointer}button:focus-visible{outline:2px dashed currentColor;outline-offset:4px}
+</style><style>.design {
+  --ground: #F6E9D2;
+  --ink: #241B17;
+  --accent: #C9472C;
+  box-sizing: border-box;
+  min-height: 100vh;
+  padding: clamp(24px, 7vw, 48px) 24px 28px;
+  background:
+    linear-gradient(135deg, rgba(201,71,44,.08) 0 1px, transparent 1px 18px),
+    var(--ground);
+  color: var(--ink);
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 0;
+  overflow-x: hidden;
+  font-family: Manrope, "Helvetica Neue", Arial, sans-serif;
+}
+
+.design .title {
+  max-width: 340px;
+  margin: 0;
+  font-family: Fraunces, Georgia, serif;
+  font-size: clamp(42px, 13vw, 72px);
+  font-weight: 700;
+  line-height: .93;
+  letter-spacing: 0;
+  text-wrap: balance;
+}
+
+.design .message {
+  max-width: 290px;
+  margin: clamp(22px, 6vw, 38px) 0 0 auto;
+  padding-left: 18px;
+  border-left: 3px solid var(--accent);
+  font-size: clamp(17px, 4.8vw, 21px);
+  line-height: 1.42;
+}
+
+.design .message p {
+  margin: 0 0 10px;
+}
+
+.design .message p:last-child {
+  margin-bottom: 0;
+}
+
+.design .ramen-object {
+  position: relative;
+  display: block;
+  align-self: center;
+  width: min(66vw, 250px);
+  height: min(48vw, 178px);
+  margin: clamp(28px, 8vw, 52px) auto 0;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  cursor: pointer;
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.design .ramen-object:focus-visible {
+  outline: 3px solid var(--accent);
+  outline-offset: 7px;
+}
+
+.design .bowl-rim {
+  position: absolute;
+  z-index: 2;
+  left: 9%;
+  top: 13%;
+  width: 82%;
+  height: 47%;
+  border: 7px solid var(--ink);
+  border-radius: 50%;
+  background: #E29A55;
+  overflow: hidden;
+  transform: rotate(-4deg);
+  box-shadow: 0 7px 0 rgba(36,27,23,.16);
+}
+
+.design .broth {
+  position: absolute;
+  left: 5%;
+  top: 8%;
+  width: 90%;
+  height: 82%;
+  border-radius: 50%;
+  background: #8B321F;
+}
+
+.design .bowl-body {
+  position: absolute;
+  z-index: 1;
+  left: 14%;
+  top: 42%;
+  width: 72%;
+  height: 43%;
+  border: 7px solid var(--ink);
+  border-top: 0;
+  border-radius: 0 0 48% 48%;
+  background: var(--accent);
+  transform: rotate(-4deg);
+}
+
+.design .egg {
+  position: absolute;
+  z-index: 3;
+  width: 27%;
+  height: 38%;
+  border: 4px solid var(--ink);
+  border-radius: 50% 46% 52% 48%;
+  background: #FFF1B8;
+  transform: rotate(12deg);
+}
+
+.design .egg::after {
+  position: absolute;
+  content: "";
+  width: 35%;
+  height: 35%;
+  left: 32%;
+  top: 31%;
+  border-radius: 50%;
+  background: #E29A55;
+}
+
+.design .egg-one {
+  left: 20%;
+  top: 21%;
+}
+
+.design .egg-two {
+  right: 19%;
+  top: 18%;
+  transform: rotate(-17deg);
+}
+
+.design .noodle {
+  position: absolute;
+  z-index: 4;
+  width: 32%;
+  height: 5px;
+  border-radius: 5px;
+  background: #F6E9D2;
+  transform: rotate(22deg);
+}
+
+.design .noodle-one {
+  left: 34%;
+  top: 69%;
+}
+
+.design .noodle-two {
+  left: 45%;
+  top: 61%;
+  transform: rotate(-28deg);
+}
+
+.design .chopstick {
+  position: absolute;
+  z-index: 5;
+  top: -11%;
+  width: 5px;
+  height: 105%;
+  border-radius: 4px;
+  background: var(--ink);
+  transform-origin: bottom center;
+}
+
+.design .chopstick-one {
+  left: 43%;
+  transform: rotate(31deg);
+}
+
+.design .chopstick-two {
+  left: 52%;
+  transform: rotate(31deg);
+}
+
+.design .reveal-copy {
+  align-self: center;
+  max-width: 280px;
+  margin: 18px auto 0;
+  color: var(--accent);
+  font-family: Fraunces, Georgia, serif;
+  font-size: clamp(20px, 5.5vw, 27px);
+  line-height: 1.08;
+  text-align: center;
+  opacity: .72;
+  transform: rotate(-2deg);
+}
+
+.design .signoff {
+  margin-top: auto;
+  padding-top: 26px;
+  font-family: Fraunces, Georgia, serif;
+  font-size: 20px;
+  line-height: 1.2;
+}
+
+.design .actions {
+  display: flex;
+  justify-content: flex-end;
+  min-height: 44px;
+  margin-top: 15px;
+  font-size: 14px;
+  line-height: 1.3;
+}
+
+.design .actions button {
+  min-height: 44px;
+  padding: 8px 0 8px 14px;
+  border: 0;
+  background: transparent;
+  color: var(--ink);
+  font: inherit;
+  text-decoration: underline;
+  cursor: pointer;
+}
+
+.design .actions button:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 3px;
+}
+
+.design .ramen-object:hover .bowl-rim {
+  transform: rotate(-4deg) translateY(-3px);
+}
+
+.design .ramen-object {
+  animation: ramen-breathe 4s ease-in-out infinite;
+}
+
+[data-revealed] .design .ramen-object {
+  animation: ramen-open 700ms cubic-bezier(.2,.8,.2,1) both;
+}
+
+[data-revealed] .design .bowl-rim {
+  background: #F0B85E;
+  transform: rotate(2deg) translateY(-8px) scale(1.05);
+}
+
+[data-revealed] .design .broth {
+  background: #B84825;
+}
+
+[data-revealed] .design .bowl-body {
+  background: #D94E2F;
+  transform: rotate(2deg) translateY(4px);
+}
+
+[data-revealed] .design .egg-one,[data-revealed] .design .egg-two {
+  background: #FFF7CC;
+}
+
+@keyframes ramen-breathe {
+  0%, 100% { transform: translateY(0) rotate(-1deg); }
+  50% { transform: translateY(-5px) rotate(1deg); }
+}
+
+@keyframes ramen-open {
+  0% { transform: scale(.92) rotate(-4deg); }
+  65% { transform: scale(1.07) rotate(3deg); }
+  100% { transform: scale(1) rotate(0); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .design .ramen-object {
+    animation: none;
+  }
+
+  [data-revealed] .design .ramen-object {
+    animation: none;
+  }
+
+  .design .bowl-rim,.design .bowl-body {
+    transition: none;
+  }
+}
+
+@media (min-width: 390px) {
+  .design {
+    padding-top: 42px;
+  }
+
+  .design .message {
+    max-width: 310px;
+  }
+}</style><style>
+[hidden]{display:none!important}html[data-pending] [data-slot="reveal"]{visibility:hidden!important}
+.design>[data-slot]{position:relative;z-index:2}.design>[data-act]{position:relative;z-index:1}.design::before,.design::after{pointer-events:none!important;z-index:0!important}
+[data-slot]::before,[data-slot]::after,[data-slot] *::before,[data-slot] *::after{content:none!important}
+:lang(zh) [data-slot="headline"],:lang(ja) [data-slot="headline"]{line-height:1.35;letter-spacing:0}
+:lang(ar) .design,:lang(he) .design{direction:rtl}
+html[data-still] *,html[data-still] *::before,html[data-still] *::after{animation:none!important;transition:none!important}
+@media(prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style></head><body><main class="design"><h1 class="title" data-slot="headline">I ate your midnight ramen.</h1><div class="message" data-slot="lines"><p>I owe you the good noodles.</p></div><footer class="signoff" data-slot="closing">Your noodle thief</footer><div class="reveal-copy" data-slot="reveal" id="surprise" aria-live="polite">Double egg. No negotiations.</div><div class="actions" data-slot="controls"><button type="button" class="touch-hint">Tap the bowl here</button><button type="button" class="replay" hidden>Replay</button></div><button class="ramen-object" data-act="tap" type="button" aria-controls="surprise" aria-label="Tap the bowl here"><span class="bowl-rim"><span class="broth"></span><span class="egg egg-one"></span><span class="egg egg-two"></span><span class="noodle noodle-one"></span><span class="noodle noodle-two"></span><span class="chopstick chopstick-one"></span><span class="chopstick chopstick-two"></span></span><span class="bowl-body"></span></button></main><script>// Runs on the actual recipient viewport, including after font swaps and reveals.
+// The model controls art direction; this layer protects readable, reachable content.
+(() => {
+  if (!document.documentElement.hasAttribute('data-free-design')) return;
+  const root = document.querySelector('.design');
+  const corrections = new Set();
+  const force = (node, styles) => Object.entries(styles).forEach(([key, value]) => node.style.setProperty(key, value, 'important'));
+  const rgba = value => {
+    if (!/^rgba?\(/.test(value)) return null;
+    const values = value.match(/[\d.]+/g)?.map(Number);
+    return values && values.length >= 3 ? [...values.slice(0, 3), values[3] ?? 1] : null;
+  };
+  const luminance = color => color.slice(0, 3).map(n => n / 255).map(v => v <= .04045 ? v / 12.92 : ((v + .055) / 1.055) ** 2.4)
+    .reduce((sum, v, i) => sum + v * [.2126, .7152, .0722][i], 0);
+  const ratio = (a, b) => (Math.max(luminance(a), luminance(b)) + .05) / (Math.min(luminance(a), luminance(b)) + .05);
+  const readable = { 'box-sizing': 'border-box', opacity: '1', visibility: 'visible', filter: 'none', 'mix-blend-mode': 'normal',
+    transform: 'none', scale: 'none', rotate: 'none', translate: 'none', animation: 'none', transition: 'none',
+    'clip-path': 'none', mask: 'none', 'box-shadow': 'none', 'text-shadow': 'none', '-webkit-text-stroke': '0', 'text-indent': '0',
+    'white-space': 'pre-wrap', 'overflow-wrap': 'anywhere', 'word-break': 'normal', 'writing-mode': 'horizontal-tb' };
+  function protect() {
+    force(root, { ...readable, display: getComputedStyle(root).display === 'grid' ? 'grid' : 'flex', position: 'relative',
+      width: '100%', 'max-width': '500px', 'min-width': '0', height: 'auto', 'max-height': 'none', 'min-height': '100svh',
+      margin: '0 auto', overflow: 'clip', 'flex-direction': 'column' });
+    const ground = getComputedStyle(document.documentElement).backgroundColor;
+    const slots = [...root.querySelectorAll(':scope > [data-slot]')];
+    const textNodes = [];
+    for (const slot of slots) {
+      const appearance = { ...readable, visibility: slot.dataset.slot === 'reveal' && document.documentElement.hasAttribute('data-pending') ? 'hidden' : 'visible' };
+      const style = getComputedStyle(slot);
+      const own = rgba(style.backgroundColor);
+      const paper = own?.[3] === 1 ? style.backgroundColor : ground;
+      force(slot, { ...appearance, position: 'relative', inset: 'auto', 'z-index': '2', display: 'block',
+        'min-width': '0', 'max-width': '100%', height: 'auto', 'min-height': '0', 'max-height': 'none', overflow: 'visible',
+        'flex-shrink': '0', background: paper,
+        ...Object.fromEntries(['top', 'right', 'bottom', 'left'].map(side => [`padding-${side}`, Math.min(32, parseFloat(style.getPropertyValue(`padding-${side}`))) + 'px'])) });
+      const nodes = [slot, ...slot.querySelectorAll('p,button')];
+      for (const node of nodes) {
+        const computed = getComputedStyle(node);
+        const ink = rgba(computed.color);
+        const bg = rgba(paper);
+        const actual = ink ? ink.slice(0, 3).map((v, i) => v * ink[3] + bg[i] * (1 - ink[3])) : [0, 0, 0];
+        const good = ratio(actual, bg) >= 4.5;
+        const chosen = good ? actual : ratio([0, 0, 0], bg) > ratio([255, 255, 255], bg) ? [0, 0, 0] : [255, 255, 255];
+        if (!good) corrections.add('contrast');
+        const floor = slot.dataset.slot === 'headline' ? 26 : slot.dataset.slot === 'controls' ? 14 : 16;
+        const size = Math.max(floor, Math.min(slot.dataset.slot === 'headline' ? 80 : 28, parseFloat(computed.fontSize)));
+        const color = `rgb(${chosen.join(',')})`;
+        force(node, { ...appearance, color, '-webkit-text-fill-color': color, 'font-size': size + 'px',
+          'line-height': slot.dataset.slot === 'headline' ? (/^(zh|ja|ko)/.test(document.documentElement.lang) ? '1.35' : '1.15') : '1.5', 'letter-spacing': 'normal',
+          'word-spacing': 'normal', ...(node !== slot ? { background: 'transparent', position: 'relative', inset: 'auto', height: 'auto', 'max-height': 'none', overflow: 'visible' } : {}),
+          ...(node.tagName === 'P' && node !== slot ? { display: 'block', width: 'auto', 'max-width': '100%', 'min-width': '0', padding: '0', margin: '0 0 .7em' } : {}) });
+        if (node.tagName === 'BUTTON') force(node, { display: node.hidden ? 'none' : 'inline-block', 'min-width': '44px', 'min-height': '44px', 'pointer-events': 'auto' });
+        if (node.textContent.trim() && !node.hidden) textNodes.push({ node, contrast: ratio(chosen, bg) });
+      }
+    }
+    const action = root.querySelector('[data-act]');
+    const actionStyle = getComputedStyle(action);
+    force(action, { position: 'relative', inset: 'auto', transform: 'none', scale: 'none', rotate: 'none', translate: 'none',
+      'z-index': '1', display: ['none', 'contents'].includes(actionStyle.display) ? 'block' : actionStyle.display,
+      visibility: 'visible', opacity: '1', 'pointer-events': 'auto',
+      'min-width': Math.max(44, parseFloat(actionStyle.minWidth) || 0) + 'px',
+      'min-height': Math.max(44, parseFloat(actionStyle.minHeight) || 0) + 'px',
+      'max-width': '100%', 'flex-shrink': '0', overflow: 'hidden' });
+    const blocks = [...slots.filter(slot => slot.textContent.trim()), action];
+    const rects = blocks.map(node => node.getBoundingClientRect());
+    const outside = rects.some(r => r.left < 16 || r.right > innerWidth - 16 || r.width < 1 || r.top + scrollY < 0);
+    const collision = rects.some((a, i) => rects.some((b, j) => i < j && Math.min(a.right, b.right) - Math.max(a.left, b.left) > 1 && Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top) > 1));
+    if (outside || collision) {
+      corrections.add('layout');
+      force(root, { display: 'flex', 'flex-direction': 'column', gap: '18px', padding: '24px', 'align-items': 'stretch', 'justify-content': 'flex-start' });
+      for (const block of blocks) force(block, { width: 'auto', 'min-width': '0', 'max-width': '100%', margin: '0', 'flex-shrink': '0', order: '0', 'align-self': 'stretch' });
+      force(action, { width: '100%', height: '220px' });
+    }
+    document.documentElement.dataset.quality = corrections.size ? 'repaired' : 'passed';
+    window.__cardQualityReport = { corrections: [...corrections], minimumContrast: Math.min(...textNodes.map(item => item.contrast)) };
+  }
+  window.__protectCard = protect;
+  protect();
+  let frame;
+  const schedule = () => { cancelAnimationFrame(frame); frame = requestAnimationFrame(protect); };
+  addEventListener('resize', schedule);
+  document.fonts?.addEventListener('loadingdone', schedule);
+})();
+
+// Trusted, finite interaction shared by every generated card. No model scripts.
+(() => {
+  // A slow font stylesheet must never block the interaction script.
+  const fonts = document.getElementById('card-fonts');
+  if (fonts) {
+    const enableFonts = () => { fonts.media = 'all'; requestAnimationFrame(() => window.__protectCard?.()); };
+    fonts.addEventListener('load', enableFonts, { once: true });
+    if (fonts.sheet) enableFonts();
+  }
+  const root = document.documentElement;
+  const action = document.querySelector('[data-act]');
+  const reveal = document.querySelector('[data-slot="reveal"]');
+  const hint = document.querySelector('.touch-hint');
+  const replay = document.querySelector('.replay');
+  const still = root.hasAttribute('data-still');
+  let timer = 0;
+  let frame = 0;
+  let started = 0;
+  function report(event) {
+    if (!still && window.parent !== window) window.parent.postMessage({
+      type: 'mewtru-interactive', event, corrections: window.__cardQualityReport?.corrections || [],
+    }, '*');
+  }
+  function cancel() {
+    clearTimeout(timer);
+    cancelAnimationFrame(frame);
+    action.style.setProperty('--hold', '0');
+  }
+  function open() {
+    const alreadyOpen = root.hasAttribute('data-revealed');
+    cancel();
+    root.removeAttribute('data-pending');
+    root.setAttribute('data-revealed', '');
+    action.setAttribute('data-done', '');
+    action.setAttribute('aria-expanded', 'true');
+    reveal.removeAttribute('aria-hidden');
+    hint.hidden = true;
+    replay.hidden = still;
+    window.__protectCard?.();
+    if (!alreadyOpen) report('reveal');
+  }
+  function reset() {
+    cancel();
+    root.removeAttribute('data-revealed');
+    root.setAttribute('data-pending', '');
+    action.removeAttribute('data-done');
+    action.setAttribute('aria-expanded', 'false');
+    reveal.setAttribute('aria-hidden', 'true');
+    hint.hidden = false;
+    replay.hidden = true;
+    window.__protectCard?.();
+  }
+  if (still) { open(); return; }
+  reset();
+  window.addEventListener('message', event => {
+    if (event.source === window.parent && event.data === 'mewtru-interactive-ready') report('ready');
+  });
+  report('ready');
+  // Sandboxed iframe key events do not bubble to a preview dialog's close handler.
+  document.addEventListener('keydown', event => { if (event.key === 'Escape') { cancel(); report('dismiss'); } });
+  action.addEventListener('click', e => {
+    // Native keyboard/assistive clicks open immediately, including hold cards.
+    if (action.dataset.act === 'tap' || e.detail === 0) open();
+  });
+  if (action.dataset.act === 'hold') {
+    action.addEventListener('pointerdown', e => {
+      if (e.button !== 0) return;
+      cancel();
+      action.setPointerCapture(e.pointerId);
+      started = performance.now();
+      const tick = () => {
+        action.style.setProperty('--hold', String(Math.min(1, (performance.now() - started) / 1100)));
+        frame = requestAnimationFrame(tick);
+      };
+      tick();
+      timer = setTimeout(open, 1100);
+    });
+    ['pointerup', 'pointercancel', 'lostpointercapture', 'blur'].forEach(event => action.addEventListener(event, cancel));
+    document.addEventListener('visibilitychange', () => { if (document.hidden) cancel(); });
+  }
+  // The visible hint doubles as a tap alternative for people who cannot hold.
+  hint.addEventListener('click', open);
+  replay.addEventListener('click', () => { reset(); report('replay'); action.focus(); });
+})();
+</script></body></html>

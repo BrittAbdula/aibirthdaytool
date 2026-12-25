@@ -1,7 +1,7 @@
 import { z } from 'zod'
 
 // A "Moment" is the interactive layer on top of a shared card:
-// card + staged message reveal + a playful ask ("Forgive me?") + resolution.
+// card + staged message reveal + an optional playful ask + resolution.
 // Config lives on EditedCard.momentConfig; the recipient's answer on momentResponse.
 
 export const MOMENT_TYPES = ['forgive-me', 'will-you'] as const
@@ -29,20 +29,6 @@ export const momentResponseSchema = z.object({
 export type MomentResponse = z.infer<typeof momentResponseSchema>
 
 const defaultConfigs: Partial<Record<string, MomentConfig>> = {
-  sorry: {
-    type: 'forgive-me',
-    askText: 'Forgive me?',
-    yesLabel: 'Yes, I forgive you',
-    noLabel: 'Not yet',
-    dodgePhrases: [
-      'Please? 🥺',
-      'I really mean it...',
-      'I promise to do better',
-      "You know you can't stay mad at me",
-      'My heart is waiting...',
-    ],
-    resolutionText: 'Thank you, {name} 🤍 You just made everything right again.',
-    },
   love: {
     type: 'will-you',
     askText: 'Will you be mine?',
@@ -60,8 +46,6 @@ const defaultConfigs: Partial<Record<string, MomentConfig>> = {
 
 const typeAliases: Record<string, string> = {
   valentine: 'love',
-  apology: 'sorry',
-  'forgive-me': 'sorry',
 }
 
 /** Default Moment config for a card type, or null if the type has no playful ask. */
@@ -71,11 +55,6 @@ export function getDefaultMomentConfig(cardType: string | null | undefined): Mom
   const key = defaultConfigs[normalized] ? normalized : typeAliases[normalized]
   const config = key ? defaultConfigs[key] : undefined
   return config ? { ...config, dodgePhrases: [...config.dodgePhrases] } : null
-}
-
-/** Card types where the Moment toggle defaults to ON. */
-export function isMomentDefaultEnabled(cardType: string | null | undefined): boolean {
-  return getDefaultMomentConfig(cardType)?.type === 'forgive-me'
 }
 
 /** Safe parse for Json columns coming back from Prisma. */

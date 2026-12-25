@@ -13,7 +13,9 @@ export function ScrollToTop() {
       const nearBottom =
         window.scrollY + window.innerHeight >
         document.documentElement.scrollHeight - 220
-      setIsVisible(window.scrollY > 300 && !nearBottom)
+      // 生成器和分享栏固定在底部时让位，否则会盖住主按钮
+      const bottomBar = document.querySelector('[data-bottom-bar="shown"]')
+      setIsVisible(window.scrollY > 300 && !nearBottom && !bottomBar)
     }
 
     window.addEventListener('scroll', toggleVisibility)

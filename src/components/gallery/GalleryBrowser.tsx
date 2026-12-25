@@ -58,14 +58,14 @@ async function fetchGalleryPage(url: string): Promise<GalleryCardsResult> {
 function EmptyState({ type }: { type: string | null }) {
   const typeLabel = type ? getCardTypeLabel(type).toLowerCase() : null
   return (
-    <div className="rounded-2xl border border-dashed border-[#E8CDD6] bg-white/70 px-6 py-14 text-center">
-      <p className="font-serif text-2xl font-semibold text-[#202A3D]">No public cards here yet.</p>
-      <p className="mt-2 text-sm leading-6 text-[#6B7280]">
+    <div className="px-6 py-16 text-center">
+      <p className="font-serif text-2xl font-semibold text-[#202A3D]">This shelf is empty.</p>
+      <p className="mt-2 leading-7 text-[#525B70]">
         {typeLabel ? `Make the first ${typeLabel} card and share it.` : 'Try another occasion, or make the first one.'}
       </p>
       <Link
         href={type ? `/${type}/` : '/birthday/'}
-        className="mt-5 inline-flex min-h-11 items-center rounded-full bg-primary px-5 text-sm font-semibold text-white transition-colors hover:bg-primary/90"
+        className="mt-5 inline-flex min-h-12 items-center rounded-full bg-primary px-6 font-semibold text-white transition-colors hover:bg-primary/90"
       >
         Make a card
       </Link>
@@ -225,12 +225,16 @@ export function GalleryBrowser({ initialCards, scope, initialTab = 'featured', l
     else void loadMore()
   }
 
+  const loadMoreQuietly = useCallback(() => {
+    if (!error) void loadMoreRef.current()
+  }, [error])
+
   const showSkeletonGrid = refreshing && feed.cards.length === 0
   const showEmpty = !refreshing && feed.cards.length === 0
   const showMoreButton = feed.hasMore && !loadingMore && !refreshing && !error
 
   return (
-    <section aria-label={label} className="flex flex-col gap-5">
+    <section aria-label={label}>
       <GalleryFilters
         tab={tab}
         type={type}
@@ -266,6 +270,8 @@ export function GalleryBrowser({ initialCards, scope, initialTab = 'featured', l
                   priority={index < EAGER_IMAGE_COUNT}
                   liked={isLiked(card.id)}
                   likeCount={(card.like_count ?? 0) + (delta[card.id] ?? 0)}
+                  hideType={type !== null}
+                  hideRecipient={relationship !== null}
                   onToggleLike={toggle}
                   onOpen={setPreviewCard}
                 />
@@ -301,17 +307,11 @@ export function GalleryBrowser({ initialCards, scope, initialTab = 'featured', l
           </button>
         )}
         {!feed.hasMore && feed.cards.length > 0 && !refreshing && (
-          <p className="text-sm text-[#8A93A6]">That is every public card here.</p>
+          <p className="text-sm text-[#525B70]">That is every public card here.</p>
         )}
       </div>
 
-      <GalleryPreviewDialog
-        card={previewCard}
-        open={previewCard !== null}
-        onOpenChange={(open) => {
-          if (!open) setPreviewCard(null)
-        }}
-      />
+      <GalleryPreviewDialog cards={feed.cards} card={previewCard} onCardChange={setPreviewCard} onNearEnd={loadMoreQuietly} />
     </section>
   )
 }

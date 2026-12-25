@@ -3,6 +3,7 @@ import { Suspense } from 'react'
 import Link from 'next/link'
 import { GalleryBrowser } from '@/components/gallery/GalleryBrowser'
 import { GalleryBrowserSkeleton } from '@/components/gallery/GalleryBrowserSkeleton'
+import GalleryHeader from '@/components/gallery/GalleryHeader'
 import GalleryComboLinkSection from '@/components/gallery/GalleryComboLinkSection'
 import { GalleryCardsResult, getFeaturedCardsServer } from '@/lib/cards'
 import { GALLERY_PAGE_SIZE } from '@/lib/gallery-pagination'
@@ -91,28 +92,15 @@ export default async function RelationshipPage({ params }: Props) {
 
   return (
     <article className="min-h-screen bg-warm-cream text-[#202A3D]">
-      <header className="border-b border-[#F1D6DF]/70 bg-[#FFF8F6]">
-        <div className="mx-auto max-w-7xl px-4 py-10 sm:px-6 lg:px-8 lg:py-14">
-          <p className="text-sm font-semibold uppercase tracking-[0.22em] text-primary">Gallery</p>
-          <h1 className="mt-3 font-serif text-4xl font-semibold leading-tight sm:text-5xl">
-            Cards for {relationship.toLowerCase()}
-          </h1>
-          <p className="mt-4 max-w-2xl text-base leading-7 text-[#596174] sm:text-lg">
-            Public card ideas made for a {relationship.toLowerCase()}. Compare tone and message direction, then open
-            the generator for the occasion you need.
-          </p>
-          <div className="mt-6">
-            <Link
-              href="/cards/"
-              className="inline-flex min-h-11 items-center rounded-full bg-primary px-6 text-sm font-semibold text-white shadow-sm transition-all hover:-translate-y-0.5 hover:bg-primary/90 hover:shadow-md"
-            >
-              Choose an occasion
-            </Link>
-          </div>
-        </div>
-      </header>
+      <GalleryHeader
+        title={`Cards for ${relationship.toLowerCase()}`}
+        actions={<Link href="/cards/" className="shelf-link">Choose an occasion</Link>}
+      >
+        Public card ideas made for a {relationship.toLowerCase()}. Compare tone and message direction, then open
+        the generator for the occasion you need.
+      </GalleryHeader>
 
-      <div className="mx-auto max-w-7xl px-4 py-8 sm:px-6 lg:px-8 lg:py-10">
+      <div className="mx-auto max-w-7xl px-4 pb-16 sm:px-6 lg:px-8">
         <Suspense fallback={<GalleryBrowserSkeleton />}>
           <GalleryBrowser
             initialCards={initialCardsData}

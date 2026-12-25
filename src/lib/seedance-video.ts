@@ -111,6 +111,7 @@ export async function requestSeedanceVideoStatus(
       Authorization: `Bearer ${apiKey}`,
     },
     cache: 'no-store',
+    signal: AbortSignal.timeout(15000),
   });
 
   if (!response.ok) {

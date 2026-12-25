@@ -10,9 +10,11 @@ interface WanVideoApiOptions {
 
 interface WanVideoGenerationOptions extends WanVideoApiOptions {
   prompt: string;
+  callBackUrl?: string;
 }
 
 export interface WanVideoStatus {
+  creditsConsumed?: number;
   status: 'processing' | 'completed' | 'failed';
   videoUrl: string;
   progress: number;
@@ -45,6 +47,7 @@ export async function requestWanVideoGeneration(
     },
     body: JSON.stringify({
       model: WAN_VIDEO_MODEL,
+      ...(options.callBackUrl ? { callBackUrl: options.callBackUrl } : {}),
       input: {
         prompt,
         duration: WAN_VIDEO_DURATION,
@@ -72,6 +75,7 @@ export async function requestWanVideoStatus(
   const response = await fetchImpl(`${baseUrl}/api/v1/jobs/recordInfo?taskId=${encodeURIComponent(taskId)}`, {
     headers: { Authorization: `Bearer ${apiKey}` },
     cache: 'no-store',
+    signal: AbortSignal.timeout(15000),
   });
   if (!response.ok) throw new Error(`Wan video status request failed: ${response.status} ${await response.text()}`);
   return normalizeWanVideoStatus(await response.json());
@@ -81,11 +85,13 @@ export function normalizeWanVideoStatus(data: any): WanVideoStatus {
   if (Number(data?.code) !== 200) throw new Error(`Wan video status unavailable: ${data?.msg || data?.code}`);
   const record = data?.data;
   if (!record) throw new Error('Wan video status is unavailable');
-  const tokensUsed = Number(record.creditsConsumed || 0);
+  const reportedCredits = record?.creditsConsumed ?? record?.credits_consumed;
+  const creditsConsumed = reportedCredits != null ? Number(reportedCredits) : undefined;
+  const tokensUsed = creditsConsumed ?? 0;
   const rawProgress = parseFloat(String(record.progress || 0));
   const progress = Number.isFinite(rawProgress) ? Math.max(0, Math.min(100, rawProgress)) : 0;
   if (record.state === 'fail') {
-    return { status: 'failed', videoUrl: '', progress, tokensUsed, errorMessage: record.failMsg || 'Wan video generation failed' };
+    return { status: 'failed', videoUrl: '', progress, creditsConsumed, tokensUsed, errorMessage: record.failMsg || 'Wan video generation failed' };
   }
   if (record.state === 'success') {
     let result;
@@ -96,9 +102,9 @@ export function normalizeWanVideoStatus(data: any): WanVideoStatus {
     }
     const videoUrl = result?.resultUrls?.[0];
     if (typeof videoUrl !== 'string' || !videoUrl) {
-      return { status: 'failed', videoUrl: '', progress, tokensUsed, errorMessage: 'Wan video completed without a video URL' };
+      return { status: 'failed', videoUrl: '', progress, creditsConsumed, tokensUsed, errorMessage: 'Wan video completed without a video URL' };
     }
     return { status: 'completed', videoUrl, progress: 100, tokensUsed };
   }
-  return { status: 'processing', videoUrl: '', progress, tokensUsed };
+  return { status: 'processing', videoUrl: '', progress, creditsConsumed, tokensUsed };
 }

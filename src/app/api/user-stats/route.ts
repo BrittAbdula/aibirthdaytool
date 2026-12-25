@@ -1,3 +1,5 @@
+import { getFreeModelStats } from '@/lib/free-model-stats';
+import { paymentFunnelQuery, type PaymentFunnelStats } from '@/lib/payment-funnel-stats';
 import { NextResponse } from "next/server";
 import { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
@@ -568,7 +570,8 @@ export async function GET(request: Request) {
         GROUP BY "billingPeriod", "stripeUnitAmount", "stripeCurrency"
         ORDER BY billing_period ASC
       `,
-      // 16. Unique-user monetization funnel.
+      prisma.$queryRaw<PaymentFunnelStats[]>(paymentFunnelQuery(startDate, endDate, subscriptionPriceIds)),
+      // Backward-compatible subscription event counts.
       prisma.$queryRaw`
         WITH events AS (
           SELECT "eventType", "userId"
@@ -578,12 +581,13 @@ export async function GET(request: Request) {
             AND "createdAt" < (${endDate}::date + interval '1 day')
         )
         SELECT
-          COUNT(DISTINCT "userId") FILTER (WHERE "eventType" IN ('premium_modal_view', 'pricing_page_view'))::integer AS upgrade_intent,
-          COUNT(DISTINCT "userId") FILTER (WHERE "eventType" = 'pricing_cta_click')::integer AS cta_users,
+          COUNT(DISTINCT "userId") FILTER (WHERE "eventType" IN ('offer_view', 'premium_modal_view', 'pricing_page_view'))::integer AS upgrade_intent,
+          COUNT(DISTINCT "userId") FILTER (WHERE "eventType" IN ('offer_click', 'pricing_cta_click'))::integer AS cta_users,
           COUNT(DISTINCT "userId") FILTER (WHERE "eventType" = 'checkout_session_created')::integer AS checkout_users,
           COUNT(DISTINCT "userId") FILTER (WHERE "eventType" = 'subscription_activated')::integer AS activated_users
         FROM events
-      `
+      `,
+      getFreeModelStats(startDate, endDate),
     ]);
 
     // Now destructure with more confidence
@@ -603,7 +607,9 @@ export async function GET(request: Request) {
       subscriptionTrendRaw,
       subscriptionStatusMixRaw,
       subscriptionPlanMixRaw,
+      paymentFunnelRows,
       subscriptionFunnelRaw,
+      freeModelStats,
     ] = results;
 
     // 确保返回的是数组，使用更精确的错误消息
@@ -880,6 +886,7 @@ export async function GET(request: Request) {
       userCallVolumeStats: processedUserCallVolumeStats,
       apiFailureStatsByVersion: processedApiFailureStatsByVersion,
       modelHealthStats: processedModelHealthStats,
+      freeModelStats,
       cardTypeConversionStats: processedCardTypeConversionStats,
       monetizationFunnelStats: processedMonetizationFunnelStats,
       monetizationSourceStats: processedMonetizationSourceStats,
@@ -895,6 +902,7 @@ export async function GET(request: Request) {
       },
       overview,
       businessTrend: processedBusinessTrend,
+      paymentFunnel: paymentFunnelRows[0],
       subscriptions: {
         current: {
           liveSubscribers: numberValue(subscriptionCurrentRow.live_subscribers),

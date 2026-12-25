@@ -2,7 +2,7 @@ export const PENDING_CARD_GENERATION_STORAGE_KEY = 'mewtrucard.pendingCardGenera
 
 const PENDING_CARD_GENERATION_MAX_AGE_MS = 30 * 60 * 1000
 
-export type PendingCardFormat = 'svg' | 'image' | 'video'
+export type PendingCardFormat = 'svg' | 'html' | 'image' | 'video'
 export type PendingCardTier = 'base' | 'pro'
 
 export interface PendingCardGeneration {
@@ -32,7 +32,7 @@ function isStringRecord(value: unknown): value is Record<string, string> {
 }
 
 function isPendingCardFormat(value: unknown): value is PendingCardFormat {
-  return value === 'svg' || value === 'image' || value === 'video'
+  return value === 'svg' || value === 'html' || value === 'image' || value === 'video'
 }
 
 function isPendingCardTier(value: unknown): value is PendingCardTier {

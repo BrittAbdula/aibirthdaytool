@@ -1,19 +1,14 @@
 import { NextResponse } from 'next/server';
 import { auth } from '@/auth';
-import { prisma } from '@/lib/prisma';
-import { generateCardImage } from '@/lib/image';
-import { generateCardVideo, generateCardImageWithGptImage2Edit } from '@/lib/image-and-video';
 import { nanoid } from 'nanoid';
 import { getModelConfig } from '@/lib/model-config';
-import { uploadSvgToR2 } from '@/lib/r2';
 import { stylePresets } from '@/lib/style-presets';
-import { getEntitlements, consumeCards, refundCards } from '@/lib/pricing/entitlements';
+import { getEntitlements } from '@/lib/pricing/entitlements';
+import { reserveGeneration, updateGeneration } from '@/lib/generation-billing';
 import { getCardCost, type CardFormat } from '@/lib/pricing/quota';
-import { buildReferenceEditPrompt, createNaturalPrompt } from '@/lib/personalization-prompt';
-import { buildPersonalizationBrief } from '@/lib/card-brief';
-import { directCard, hashSeed, type CardDirection } from '@/lib/emotion-director';
-import { generateCardSvg } from '@/lib/svg-generation';
-import { getSvgGenerationModel } from '@/lib/svg-models';
+import { prisma } from '@/lib/prisma';
+import { claimGeneration, enqueueGeneration, generationRequestId } from '@/lib/generation-jobs';
+import { runGeneration } from '@/lib/run-generation';
 
 // 增加超时限制到最大值
 export const maxDuration = 300; // Allow the primary SVG request and fallback to finish.
@@ -35,6 +30,7 @@ export async function POST(request: Request) {
     // const userId = 'cm56ic66y000110jijyw2ir8r';
     const requestData = await request.json();
     const {
+      requestId,
       modificationFeedback,
       previousCardId,
       modelId = 'Free_SVG', // Default to Free_SVG if not specified
@@ -64,14 +60,28 @@ export async function POST(request: Request) {
       return NextResponse.json({ error: 'Invalid model ID' }, { status: 400 });
     }
 
+    if (outputFormat && !['svg', 'html', 'image', 'video'].includes(outputFormat)) {
+      return NextResponse.json({ error: 'Invalid output format' }, { status: 400 });
+    }
     const format = (outputFormat as CardFormat) || modelConfig.format;
+    if (['exact', 'polish'].includes(requestData.writingMode) && (format !== 'html' ||
+        typeof requestData.message !== 'string' || !requestData.message.trim() || requestData.message.length > 3000)) {
+      return NextResponse.json({ error: 'Choose Interactive and provide up to 3,000 characters.' }, { status: 400 });
+    }
     const svgBillingModelConfig = getModelConfig('Free_SVG') || modelConfig;
-    const billingModelConfig = format === 'svg' ? svgBillingModelConfig : modelConfig;
-    const modelTier = format === 'svg' ? 'Free' : modelConfig.tier;
+    const billingModelConfig = format === 'svg' || format === 'html' ? svgBillingModelConfig : modelConfig;
+    const modelTier = format === 'svg' || format === 'html' ? 'Free' : modelConfig.tier;
 
     if (format === 'video' && modelConfig.format !== 'video') {
       return NextResponse.json({ error: 'Invalid video model' }, { status: 400 });
     }
+
+    if (requestId !== undefined && (typeof requestId !== 'string' || !/^[a-zA-Z0-9-]{16,80}$/.test(requestId))) {
+      return NextResponse.json({ error: 'Invalid request ID' }, { status: 400 });
+    }
+    const cardId = requestId ? await generationRequestId(userId, requestId) : nanoid(10);
+    const existing = await prisma.apiLog.findUnique({ where: { cardId }, select: { cardId: true } });
+    if (existing) return NextResponse.json(existing);
 
     const entitlements = await getEntitlements(userId);
 
@@ -94,11 +104,6 @@ export async function POST(request: Request) {
       }, { status: 403 });
     }
 
-    // SVG model quality follows membership; image/video retain paid-access routing.
-    const modelLevel = format === 'svg'
-      ? entitlements.tier !== 'free' ? 'PREMIUM' : 'FREE'
-      : modelTier === 'Premium' && entitlements.hasPaidAccess ? 'PREMIUM' : 'FREE';
-
     // One generation costs one card; a video costs five, because it costs us an
     // order of magnitude more to produce.
     const cardCost = getCardCost(format);
@@ -108,9 +113,20 @@ export async function POST(request: Request) {
       ? 6
       : (format === 'image' ? 6 : billingModelConfig.credits) + styleCost;
 
-    const consumption = await consumeCards(userId, cardCost, legacyCredits);
+    const callbackToken = crypto.randomUUID();
+    let consumption;
+    try { consumption = await reserveGeneration({
+      userId, cardId, cardType: defaultFields.cardType, format, inputs: requestData,
+      cost: cardCost, legacyCredits, callbackToken,
+    }); } catch (error) {
+      const duplicate = await prisma.apiLog.findUnique({ where: { cardId }, select: { cardId: true } });
+      if (duplicate) return NextResponse.json(duplicate);
+      throw error;
+    }
 
-    if (!consumption.ok) {
+    if (!consumption) {
+      const duplicate = await prisma.apiLog.findUnique({ where: { cardId }, select: { cardId: true } });
+      if (duplicate) return NextResponse.json(duplicate);
       const { quota } = entitlements;
       return NextResponse.json({
         error: 'rate_limit',
@@ -121,155 +137,27 @@ export async function POST(request: Request) {
         // The cost comes out of one balance, so quoting the combined total here
         // would read as "you have 6, this costs 5" right after a refusal.
         message: cardCost > 1
-          ? `A video takes ${cardCost} cards from a single balance, and neither today's free cards (${quota.dailyRemaining}) nor your pack (${quota.packRemaining}) covers that yet. A card pack keeps it simple.`
-          : "That's today's free cards. Watch a short ad for one more, or get a card pack."
+          ? `A video takes ${cardCost} cards from a single balance, and your pack has ${quota.packRemaining}. Add a pack to continue.`
+          : "Your free trial is used. Watch an ad for one more card, or buy a card pack."
       }, { status: 429 });
     }
 
 
-    // Generate a new cardId
-    const cardId = nanoid(10);
-    const startTime = Date.now();
-
-    // Read the brief before designing anything: which emotional register is
-    // this sender in, and what exactly should the card say and look like?
-    // A modification keeps the previous card's read; the feedback is the brief.
-    const variationIndex = Number(defaultFields.variationIndex) || 0;
-    const seed = (hashSeed(cardId) + variationIndex * 97) % 1000;
-    const direction: CardDirection | undefined = isModification
-      ? undefined
-      : await directCard({
-          brief: buildPersonalizationBrief(requestData, defaultFields.cardType),
-          medium: format,
-          seed,
-        });
-
-    // Create initial API log entry with pending status. The read is stored
-    // beside the inputs so the stats page shows why a card looks the way it does.
-    await prisma.apiLog.create({
-      data: {
-        userId,
-        cardId,
-        cardType: defaultFields.cardType,
-        userInputs: direction ? { ...requestData, _direction: direction } : requestData,
-        promptVersion: format === 'image' ? 'image' : format === 'video' ? 'video' : 'svg',
-        responseContent: '',
-        tokensUsed: 0,
-        duration: 0,
-        status: 'pending',
-        modificationFeedback,
-      },
-    });
-
-    // Before generating card, create the proper params object.
-    const styleSegment = (() => {
-      // Only apply style presets to static images; SVG/video keep backend-driven phrasing.
-      // With no explicit choice the register's own style family leads — a random
-      // preset would fight the read (pixel art on a pleading apology).
-      if (format !== 'image' || !styleId) return '';
-
-      const preset = stylePresets.find(p => p.id === styleId);
-      if (!preset) return '';
-      const promptForFmt = preset.prompts?.image;
-      return promptForFmt ? ` Style preset requested by the sender (blend it into the read's palette and world): ${promptForFmt}.` : '';
-    })();
-
-    // Advanced options segment (optional)
-    const advancedSegment = (() => {
-      const f = defaultFields as any;
-      let seg = '';
-      if (format === 'svg') {
-        if (f.animationSpeed) seg += ` Animation speed: ${f.animationSpeed}.`;
-        if (f.loop) seg += ` Loop animation: ${String(f.loop)}.`;
-      } else if (format === 'image') {
-        // Keep minimal guidance; rely on style preset for rendering details
-        if (f.styleStrength) seg += ` Style intensity: ${f.styleStrength}.`;
-      } else if (format === 'video') {
-        seg += ' Use a 3-second vertical 9:16 composition.';
+    if ((format === 'video' || styleCost > 0) && !consumption.paidAccess) {
+      await updateGeneration(cardId, { status: 'failed', errorMessage: 'Paid credits are no longer available' });
+      return NextResponse.json({ error: 'premium_required', intent: format === 'video' ? 'video' : 'premium_style' }, { status: 403 });
+    }
+    // Animated jobs outlive the browser request. Only the queue consumer claims them.
+    if (format === 'html' || format === 'svg') {
+      try {
+        await enqueueGeneration(cardId);
+      } catch {
+        // A send can succeed before its acknowledgement is lost. Repeated delivery
+        // is safe; the deadline reconciler refunds any job that was not delivered.
+        return NextResponse.json({ cardId });
       }
-      return seg;
-    })();
-
-    const basePrompt = isModification
-      ? modificationFeedback
-      : createNaturalPrompt(requestData, defaultFields.cardType, { size: defaultFields.size || 'portrait', medium: format, direction, seed });
-
-    const finalPrompt = `${basePrompt}${styleSegment}${advancedSegment}`.trim();
-
-    const cardParams = {
-      cardType: defaultFields.cardType,
-      size: defaultFields.size || 'portrait', // Add a default size if not provided
-      userPrompt: finalPrompt,
-      direction,
-      // Only include these if it's a modification request
-      ...(isModification && {
-        modificationFeedback,
-        previousCardId
-      })
-    };
-
-    // Start async processing
-    try {
-      // Select generation function based on format
-      let result;
-      // If reference images are provided, use gpt-image-2 edits API.
-      if (format === 'image' && Array.isArray(referenceImageUrls) && referenceImageUrls.length > 0) {
-        const likeness = isModification
-          ? 'Apply the requested changes to the reference image. Preserve the subject, composition, and lettering unless the sender explicitly asks to change them.'
-          : buildReferenceEditPrompt(requestData, defaultFields.cardType, { size: defaultFields.size || 'portrait', direction });
-        const prompt = `${finalPrompt} ${likeness}`;
-        result = await generateCardImageWithGptImage2Edit({ size: defaultFields.size || 'portrait', userPrompt: prompt, imageUrls: referenceImageUrls }, modelLevel);
-      } else if (format === 'image') {
-        result = await generateCardImage(cardParams, modelLevel);
-      } else if (format === 'video') {
-        result = await generateCardVideo(cardParams, modelLevel);
-      } else {
-        result = await generateCardSvg(cardParams, getSvgGenerationModel(modelLevel));
-      }
-
-      // console.log('result', result);
-
-      // Update status to completed with results
-      let resolvedR2Url = result.r2Url || '';
-      if (format === 'svg' && result.svgContent) {
-        resolvedR2Url = await uploadSvgToR2(result.svgContent, cardId, new Date());
-      }
-
-      const nextStatus = result.status || 'completed';
-
-      if (nextStatus === 'failed') {
-        await refundCards(userId, consumption.consumedFromDaily, consumption.consumedFromPack, legacyCredits);
-      }
-
-      await prisma.apiLog.update({
-        where: { cardId },
-        data: {
-          taskId: result.taskId,
-          r2Url: resolvedR2Url,
-          responseContent: '',
-          promptVersion: result.model,
-          tokensUsed: result.tokensUsed,
-          duration: result.duration,
-          errorMessage: result.errorMessage,
-          status: nextStatus,
-          isError: nextStatus === 'failed',
-        },
-      });
-    } catch (error) {
-      console.error('Error in async card generation:', error);
-      await refundCards(userId, consumption.consumedFromDaily, consumption.consumedFromPack, legacyCredits);
-      // Update status to failed
-      await prisma.apiLog.update({
-        where: { cardId },
-        data: {
-          status: 'failed',
-          isError: true,
-          errorMessage: error instanceof Error ? error.message : 'Unknown error',
-          promptVersion: format === 'image' ? 'image' : format === 'video' ? 'video' : 'svg', // Fallback
-          tokensUsed: 0,
-          duration: Date.now() - startTime, // Need to capture startTime in the outer scope or recalculate
-        },
-      });
+    } else if (await claimGeneration(cardId)) {
+      await runGeneration(cardId);
     }
 
     // Return immediately with cardId

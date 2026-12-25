@@ -48,6 +48,12 @@ export async function POST(request: Request) {
     device = getCreatorDevice(request.headers.get("user-agent"))
     const checkoutMetadata = { country, device, ...(taskSize ? { taskSize } : {}) }
 
+    if (isSkuKey(sku) && typeof body.clickId === "string" && /^[a-f0-9-]{36}$/i.test(body.clickId)) {
+      await recordMonetizationEvent({
+        eventType: "offer_click", userId, plan: sku, source, path: returnUrl,
+        metadata: { ...checkoutMetadata, clickId: body.clickId, quantity: body.quantity },
+      })
+    }
     await recordMonetizationEvent({
       eventType: "checkout_session_create_attempt",
       userId,
@@ -75,6 +81,10 @@ export async function POST(request: Request) {
 
     const quantity = getCheckoutQuantity(sku, body.quantity)
     if (quantity === null) {
+      await recordMonetizationEvent({
+        eventType: "checkout_session_create_failed", userId, plan: sku, source, path: returnUrl,
+        metadata: checkoutMetadata, errorCode: "invalid_quantity",
+      })
       return NextResponse.json(
         { error: "Choose a whole number of packs from 1 to 99", code: "invalid_quantity" },
         { status: 400 }
@@ -104,7 +114,8 @@ export async function POST(request: Request) {
     }
 
     const origin = request.headers.get("origin") || "http://localhost:3000"
-    const { successUrl, cancelUrl } = buildCheckoutRedirectUrls(origin, returnUrl)
+    const checkoutRef = crypto.randomUUID()
+    const { successUrl, cancelUrl } = buildCheckoutRedirectUrls(origin, returnUrl, checkoutRef, sku)
 
     // The webhook resolves what to grant from priceId, so it travels with the
     // session rather than being re-derived from an expanded line item later.
@@ -142,10 +153,10 @@ export async function POST(request: Request) {
       source,
       path: returnUrl,
       stripeSessionId: checkoutSession.id,
-      metadata: checkoutMetadata,
+      metadata: { ...checkoutMetadata, checkoutRef },
     })
 
-    return NextResponse.json({ url: checkoutSession.url })
+    return NextResponse.json({ url: checkoutSession.url, stripeSessionId: checkoutSession.id })
   } catch (error) {
     console.error("Error creating checkout session:", error)
     await recordMonetizationEvent({

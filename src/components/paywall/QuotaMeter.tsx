@@ -18,7 +18,9 @@ interface QuotaMeterProps {
  * front turns the same limit into something they can plan around.
  */
 export function QuotaMeter({ quota, onUpgradeClick, className }: QuotaMeterProps) {
-  if (!quota || !quota.signedIn) return null
+  if (!quota || !quota.signedIn) return (
+    <p className={cn("text-xs text-[#596174]", className)}>Sign in for your first free card. Then watch an ad or buy cards.</p>
+  )
 
   if (quota.unlimited) {
     return (

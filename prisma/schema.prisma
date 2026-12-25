@@ -37,10 +37,22 @@ model ApiLog {
   userId          String?      
   modificationFeedback String? @db.Text
   status          String       @default("pending") // pending, processing, completed, failed
+  billingSource   String?
+  cardsCharged    Int          @default(0)
+  legacyCharged   Int          @default(0)
+  usageDate       DateTime?    @db.Date
+  refundedAt      DateTime?
+  paidAccess      Boolean      @default(false)
+  freeModelV1     String?
+  freeModelV2     String?
+  callbackToken   String?
   user            User?        @relation(fields: [userId], references: [id])
   userActions     UserAction[]
   editedCards     EditedCard[] @relation("OriginalCard")
   creatorBatchItems CreatorBatchItem[]
+
+  @@index([freeModelV1, userId, timestamp])
+  @@index([freeModelV2, userId, timestamp])
 }
 model Template {
   id             String   @id @default(cuid())
@@ -176,6 +188,7 @@ model User {
   cardGenerators CardGenerator[]
   plan          PlanType       @default(FREE)
   packCredits   Int            @default(0)  // purchased card credits, never expire
+  freeTrialUsed Int            @default(0)
   purchases     Purchase[]
   creditLedger  CreditLedger[]
   bonusCredits  BonusCredit[]
@@ -260,6 +273,10 @@ model ApiUsage {
   count     Int      @default(0)  // legacy credit tally, kept for cost reporting
   cards     Int      @default(0)  // cards consumed today against the daily allowance
   adCards   Int      @default(0)  // cards earned today by watching a rewarded ad
+  adCardsSpent Int  @default(0)
+  rewardNonce String?
+  rewardExpiresAt DateTime?
+  rewardClaimed Boolean @default(false)
   createdAt DateTime @default(now()) @db.Timestamp(6)
   updatedAt DateTime @default(now()) @updatedAt @db.Timestamp(6)
   user      User     @relation(fields: [userId], references: [id], onDelete: NoAction, onUpdate: NoAction)
@@ -426,4 +443,30 @@ model MonetizationEvent {
   @@index([userId, createdAt])
   @@index([source, createdAt])
   @@index([stripeSessionId])
+}
+
+model ModelCallUsage {
+  id                Int      @id @default(autoincrement())
+  createdAt         DateTime @default(now())
+  cardId            String?
+  provider          String
+  stage             String
+  attempt           Int
+  model             String
+  providerModel     String?
+  taskId            String?  @unique
+  providerRequestId String?
+  httpStatus        Int?
+  providerCode      String?
+  providerMessage   String?
+  retryAfter        String?
+  outcome           String
+  inputTokens       Int?
+  outputTokens      Int?
+  totalTokens       Int?
+  credits           Float?
+  costUsd           Float?
+
+  @@index([cardId])
+  @@index([createdAt])
 }

@@ -4,6 +4,7 @@ import Link from 'next/link'
 import { CardType } from '@/lib/card-config'
 import { GalleryBrowser } from '@/components/gallery/GalleryBrowser'
 import { GalleryBrowserSkeleton } from '@/components/gallery/GalleryBrowserSkeleton'
+import GalleryHeader from '@/components/gallery/GalleryHeader'
 import GalleryComboLinkSection from '@/components/gallery/GalleryComboLinkSection'
 import GuidanceGridSection from '@/components/eeat/GuidanceGridSection'
 import TrustSignalsSection from '@/components/eeat/TrustSignalsSection'
@@ -120,28 +121,15 @@ export default async function TypePage({ params }: Props) {
         <JsonLd data={buildItemListSchema(`${cardTypeLabel} relationship galleries`, comboSchemaLinks)} />
       )}
 
-      <header className="border-b border-[#F1D6DF]/70 bg-[#FFF8F6]">
-        <div className="mx-auto max-w-7xl px-4 py-10 sm:px-6 lg:px-8 lg:py-14">
-          <p className="text-sm font-semibold uppercase tracking-[0.22em] text-primary">Gallery</p>
-          <h1 className="mt-3 font-serif text-4xl font-semibold leading-tight sm:text-5xl">
-            {isBirthdayType ? 'Birthday card ideas' : `${cardTypeLabel} card ideas`}
-          </h1>
-          <p className="mt-4 max-w-2xl text-base leading-7 text-[#596174] sm:text-lg">
-            Browse public {cardTypeLabel.toLowerCase()} cards and templates, compare tone and layout, then open the
-            generator when you are ready to make your own.
-          </p>
-          <div className="mt-6">
-            <Link
-              href={`/${type}/`}
-              className="inline-flex min-h-11 items-center rounded-full bg-primary px-6 text-sm font-semibold text-white shadow-sm transition-all hover:-translate-y-0.5 hover:bg-primary/90 hover:shadow-md"
-            >
-              Make a {cardTypeLabel.toLowerCase()} card
-            </Link>
-          </div>
-        </div>
-      </header>
+      <GalleryHeader
+        title={isBirthdayType ? 'Birthday card ideas' : `${cardTypeLabel} card ideas`}
+        actions={<Link href={`/${type}/`} className="shelf-link">Make a {cardTypeLabel.toLowerCase()} card</Link>}
+      >
+        Browse public {cardTypeLabel.toLowerCase()} cards and templates, compare tone and layout, then open the
+        generator when you are ready to make your own.
+      </GalleryHeader>
 
-      <div className="mx-auto max-w-7xl px-4 py-8 sm:px-6 lg:px-8 lg:py-10">
+      <div className="mx-auto max-w-7xl px-4 pb-16 sm:px-6 lg:px-8">
         <Suspense fallback={<GalleryBrowserSkeleton />}>
           <GalleryBrowser
             initialCards={initialCardsData}

@@ -3,6 +3,8 @@ import { Prisma } from '@prisma/client'
 import { prisma } from '@/lib/prisma'
 import { uploadSvgToR2 } from '@/lib/r2'
 import { auth } from '@/auth'
+import { interactiveCardUrl, parseInteractiveCard } from '@/lib/interactive-card/document'
+import { quickCards, quickDocument, type QuickType } from '@/lib/quick-card'
 import { parseMomentConfig } from '@/lib/moment-config'
 
 export async function POST(request: Request) {
@@ -10,7 +12,27 @@ export async function POST(request: Request) {
     const session = await auth()
     const userId = session?.user?.id || null
 
-    const { editedCardId, cardType, originalCardId, editedContent, spotifyTrackId, customUrl, relationship, message, r2Url, isPublic, requirements, senderName, recipientName, momentConfig } = await request.json()
+    const body = await request.json()
+    const { editedCardId, originalCardId, spotifyTrackId, customUrl, publishToGallery, requirements, momentConfig } = body
+    let { cardType, editedContent, relationship, message, r2Url, senderName, recipientName } = body
+    let model: string | null = null
+    if (body.shareOriginal === true) {
+      if (!userId || editedCardId || typeof originalCardId !== 'string' || !originalCardId) return NextResponse.json({ error: 'Invalid share' }, { status: 400 })
+      const card = await prisma.apiLog.findUnique({
+        where: { cardId: originalCardId, userId, status: 'completed' },
+        select: { userInputs: true, responseContent: true, cardType: true, r2Url: true, promptVersion: true }
+      })
+      if (!card) return NextResponse.json({ error: 'Card not found' }, { status: 404 })
+      const fields = (card.userInputs || {}) as Record<string, string>
+      model = card.promptVersion
+      cardType = card.cardType
+      r2Url = card.r2Url
+      editedContent = !r2Url || card.promptVersion.startsWith('html-') ? card.responseContent : ''
+      relationship = fields.to || fields.relationship
+      message = card.promptVersion.startsWith('html-') ? null : fields.message
+      recipientName = fields.recipientName
+      senderName = fields.signed
+    }
 
     // momentConfig: validated object to set, explicit null to clear, undefined to leave untouched
     let momentConfigUpdate: Prisma.NullTypes.JsonNull | ReturnType<typeof parseMomentConfig> & {} | undefined
@@ -23,8 +45,13 @@ export async function POST(request: Request) {
       }
       momentConfigUpdate = parsed
     }
-    console.log('-------------:', editedCardId, cardType, originalCardId, editedContent, spotifyTrackId, customUrl, relationship, message, r2Url, isPublic, requirements, senderName, recipientName)
-    console.log('r2UrlImage:', r2Url)
+    // Older clients sent isPublic=true by default. Require an explicit new opt-in.
+    let publicVisibility = body.shareOriginal !== true && publishToGallery === true
+    if (editedCardId) {
+      const existing = await prisma.editedCard.findUnique({ where: { id: editedCardId }, select: { userId: true, isPublic: true, deleted: true } })
+      if (!userId || existing?.userId !== userId || existing.deleted) return NextResponse.json({ error: 'Card not found' }, { status: 404 })
+      if (typeof publishToGallery !== 'boolean') publicVisibility = existing.isPublic
+    }
 
     // Helper function to determine if URL is a video
     const isVideo = (url?: string) => {
@@ -34,13 +61,30 @@ export async function POST(request: Request) {
     };
 
     const createdAt = new Date()
-    const originalCard = originalCardId
-      ? await prisma.apiLog.findUnique({
-          where: { cardId: originalCardId },
-          select: { promptVersion: true }
-        })
-      : null
-    const model = originalCard?.promptVersion || null
+    const interactiveDocument = parseInteractiveCard(editedContent)
+    if (!editedCardId && typeof originalCardId === 'string' && originalCardId.startsWith('quick-')) {
+      if (typeof cardType !== 'string' || !Object.hasOwn(quickCards, cardType) || originalCardId !== 'quick-' + cardType || !interactiveDocument) {
+        return NextResponse.json({ error: 'Invalid quick card' }, { status: 400 })
+      }
+      // One non-user template per occasion keeps the original-card FK valid even on a fresh database.
+      model = 'html-v1:quick'
+      await prisma.apiLog.upsert({
+        where: { cardId: originalCardId },
+        create: {
+          cardId: originalCardId, cardType, userInputs: {}, promptVersion: model,
+          responseContent: JSON.stringify(quickDocument(cardType as QuickType)), isPublic: false,
+          tokensUsed: 0, duration: 0, status: 'template',
+        },
+        update: {},
+      })
+    } else if (!model && originalCardId) {
+      const original = await prisma.apiLog.findUnique({ where: { cardId: originalCardId }, select: { promptVersion: true } })
+      model = original?.promptVersion || null
+    }
+    const interactive = /^html-v[12]:/.test(model || '') || !!interactiveDocument
+    if (interactive && !interactiveDocument) {
+      return NextResponse.json({ error: 'Add a greeting, surprise, and tap hint before saving this interactive card.' }, { status: 400 })
+    }
     
     if (editedCardId) {
       // For videos, use the r2Url directly without uploading SVG content
@@ -48,7 +92,10 @@ export async function POST(request: Request) {
       let r2UrlImage: string;
       let finalEditedContent: string;
 
-      if (isVideo(r2Url)) {
+      if (interactiveDocument) {
+        r2UrlImage = interactiveCardUrl(editedCardId);
+        finalEditedContent = JSON.stringify(interactiveDocument);
+      } else if (isVideo(r2Url)) {
         // For videos: use the video URL directly and clear SVG content
         r2UrlImage = r2Url;
         finalEditedContent = ''; // Videos don't have SVG content, use empty string
@@ -68,7 +115,7 @@ export async function POST(request: Request) {
           customUrl,
           relationship,
           message,
-          isPublic,
+          isPublic: publicVisibility,
           requirements,
           senderName,
           recipientName,
@@ -86,13 +133,16 @@ export async function POST(request: Request) {
       let r2UrlImage: string;
       let finalEditedContent: string;
 
-      if (isVideo(r2Url)) {
+      if (interactiveDocument) {
+        r2UrlImage = interactiveCardUrl(newCardId);
+        finalEditedContent = JSON.stringify(interactiveDocument);
+      } else if (isVideo(r2Url)) {
         // For videos: use the video URL directly and clear SVG content
         r2UrlImage = r2Url;
         finalEditedContent = ''; // Videos don't have SVG content, use empty string
       } else {
         // For images/SVG: upload edited content if available, otherwise use existing r2Url
-        r2UrlImage = editedContent ? await uploadSvgToR2(editedContent, newCardId, createdAt) : r2Url;
+        r2UrlImage = editedContent && body.shareOriginal !== true ? await uploadSvgToR2(editedContent, newCardId, createdAt) : r2Url;
         finalEditedContent = editedContent || '';
       }
 
@@ -109,7 +159,7 @@ export async function POST(request: Request) {
           customUrl,
           relationship,
           message,
-          isPublic,
+          isPublic: publicVisibility,
           requirements,
           senderName,
           recipientName,

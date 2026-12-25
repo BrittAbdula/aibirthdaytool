@@ -33,6 +33,7 @@ export default function SimpleCardGallery({ initialCardsData, wishCardType }: Si
               priority={index < 4}
               liked={isLiked(card.id)}
               likeCount={(card.like_count ?? 0) + (delta[card.id] ?? 0)}
+              hideType={wishCardType !== null}
               onToggleLike={toggle}
               onOpen={setPreviewCard}
             />
@@ -52,13 +53,7 @@ export default function SimpleCardGallery({ initialCardsData, wishCardType }: Si
         </div>
       )}
 
-      <GalleryPreviewDialog
-        card={previewCard}
-        open={previewCard !== null}
-        onOpenChange={(open) => {
-          if (!open) setPreviewCard(null)
-        }}
-      />
+      <GalleryPreviewDialog cards={cards} card={previewCard} onCardChange={setPreviewCard} />
     </div>
   )
 }

@@ -1,5 +1,7 @@
 'use client'
 
+import InteractiveCard from '@/components/InteractiveCard'
+import { isInteractiveCardUrl } from '@/lib/interactive-card/document'
 import React from 'react'
 import { Card, GalleryCardsResult } from '@/lib/cards'
 import { cn } from '@/lib/utils'
@@ -29,14 +31,14 @@ const CardItem = ({ card }: { card: Card }) => {
       )}
     >
       <div className="relative aspect-[2/3] overflow-hidden rounded-lg bg-[#FFF8F6]">
-        <Image
+        {isInteractiveCardUrl(card.r2Url) ? <InteractiveCard src={card.r2Url || undefined} still /> : <Image
           src={card.r2Url || '/card/christmas.svg'}
           alt={buildCardPreviewAlt(card.cardType, card.relationship)}
           width={240}
           height={360}
           sizes="176px"
           className="h-full w-full object-cover"
-        />
+        />}
         <span className="absolute bottom-2 left-2 rounded-full bg-white/90 px-2.5 py-0.5 text-[10px] font-semibold uppercase tracking-[0.12em] text-primary opacity-0 backdrop-blur-sm transition-opacity duration-300 group-hover/card:opacity-100">
           {typeLabel}
         </span>

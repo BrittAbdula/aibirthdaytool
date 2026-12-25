@@ -4,6 +4,7 @@ import { useEffect, useRef } from "react"
 import { usePathname, useSearchParams } from "next/navigation"
 import { useSession } from "next-auth/react"
 import { toast } from "@/hooks/use-toast"
+import { redirectToCheckout } from "@/lib/monetization-client"
 import {
   PENDING_CHECKOUT_STORAGE_KEY,
   parsePendingCheckout,
@@ -34,6 +35,7 @@ export function PendingCheckoutResume() {
         source: pending.source,
         taskSize: pending.taskSize,
         quantity: pending.quantity,
+        clickId: pending.clickId,
       }),
     })
       .then(async (response) => {
@@ -44,7 +46,7 @@ export function PendingCheckoutResume() {
         if (!data.url) {
           throw new Error("No checkout URL returned")
         }
-        window.location.href = data.url
+        redirectToCheckout(data)
       })
       .catch((error) => {
         toast({

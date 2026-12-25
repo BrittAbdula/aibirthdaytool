@@ -4,7 +4,7 @@ export interface ModelConfig {
   name: string;
   description: string;
   time: string;
-  format: 'svg' | 'image' | 'video';
+  format: 'svg' | 'html' | 'image' | 'video';
   tier: 'Free' | 'Premium';
   credits: number;
   icon: string;
@@ -17,13 +17,25 @@ export const modelConfigs: ModelConfig[] = [
     id: 'Free_SVG',
     name: 'Basic Animated',
     description: 'Perfect for simple, beautiful animated cards',
-    time: '10 sec',
+    time: 'About 1–2 minutes',
     format: 'svg',
     tier: 'Free',
     credits: 2,
     icon: '✨',
     badge: null,
     features: ['Animated SVG', 'Fast generation', 'All card types']
+  },
+  {
+    id: 'Free_HTML',
+    name: 'Interactive Card',
+    description: 'A full-screen surprise to tap, open, and keep. Best shared as a link.',
+    time: 'About 1–2 minutes',
+    format: 'html',
+    tier: 'Free',
+    credits: 2,
+    icon: '💌',
+    badge: null,
+    features: ['Tap to reveal', 'Full-screen experience', 'Share by link']
   },
   {
     id: 'Free_Image',

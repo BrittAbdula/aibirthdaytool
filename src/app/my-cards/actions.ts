@@ -3,7 +3,7 @@
 import { prisma } from '@/lib/prisma'
 import { auth } from '@/auth'
 import { revalidatePath } from 'next/cache'
-import { Prisma } from '@prisma/client';
+import { parsePeople } from '@/lib/my-cards'
 
 interface ActionResponse {
   success: boolean;
@@ -23,7 +23,7 @@ function parseCardIds(idsString: string | null | undefined, isNumeric: boolean =
 export async function deleteSentCards(prevState: ActionResponse | null, formData: FormData): Promise<ActionResponse> {
   const session = await auth()
   if (!session?.user?.id) {
-    return { success: false, message: 'User not authenticated.' }
+    return { success: false, message: 'You have been signed out. Please sign in again to delete cards.' }
   }
 
   const cardIdsString = formData.get('cardIds') as string | null;
@@ -85,7 +85,7 @@ export async function deleteSentCards(prevState: ActionResponse | null, formData
 export async function deleteGeneratedCards(prevState: ActionResponse | null, formData: FormData): Promise<ActionResponse> {
   const session = await auth()
   if (!session?.user?.id) {
-    return { success: false, message: 'User not authenticated.' }
+    return { success: false, message: 'You have been signed out. Please sign in again to delete cards.' }
   }
 
   const cardIdsString = formData.get('cardIds') as string | null;
@@ -114,39 +114,16 @@ export async function deleteGeneratedCards(prevState: ActionResponse | null, for
 } 
 
 // Delete all sent cards that match selected recipient relationship groups
-// Expect form field "groups" as comma-separated values of "relationship::recipientName"
+// Expect one form field "groups" per person, as "relationship::recipientName"
 export async function deleteRecipientGroups(prevState: ActionResponse | null, formData: FormData): Promise<ActionResponse> {
   const session = await auth()
   if (!session?.user?.id) {
-    return { success: false, message: 'User not authenticated.' }
+    return { success: false, message: 'You have been signed out. Please sign in again to delete cards.' }
   }
 
-  const groupsString = formData.get('groups') as string | null
-  if (!groupsString) {
-    return { success: false, message: 'No recipient groups provided.' }
-  }
-
-  const rawGroups = groupsString
-    .split(',')
-    .map(s => s.trim())
-    .filter(Boolean)
-  if (rawGroups.length === 0) {
-    return { success: false, message: 'No valid recipient groups provided.' }
-  }
-
-  // Parse into tuples
-  const groups = rawGroups
-    .map(pair => {
-      const [relationship, recipientName] = pair.split('::')
-      return {
-        relationship: relationship?.trim() || null,
-        recipientName: recipientName?.trim() || null,
-      }
-    })
-    .filter(g => g.relationship && g.recipientName) as { relationship: string; recipientName: string }[]
-
+  const groups = parsePeople(formData.getAll('groups'))
   if (groups.length === 0) {
-    return { success: false, message: 'Recipient groups parsing failed.' }
+    return { success: false, message: 'No valid recipient groups provided.' }
   }
 
   try {

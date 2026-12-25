@@ -10,7 +10,7 @@ import {
   PENDING_CHECKOUT_STORAGE_KEY,
   buildPendingCheckout,
 } from "@/lib/checkout-pending"
-import { trackMonetizationEvent } from "@/lib/monetization-client"
+import { redirectToCheckout, trackMonetizationEvent } from "@/lib/monetization-client"
 import type { SkuKey } from "@/lib/pricing/plans"
 
 interface CheckoutButtonProps extends ButtonProps {
@@ -43,18 +43,16 @@ export function CheckoutButton({
 
     const returnUrl = window.location.pathname
 
-    trackMonetizationEvent({
-      eventType: "offer_click",
-      plan: sku,
-      source,
-      path: returnUrl,
-      metadata: { quantity, ...(taskSize ? { taskSize } : {}) },
-    })
+    const clickId = crypto.randomUUID()
 
     // Signing in navigates away, so the intent is parked in storage and picked
     // up by PendingCheckoutResume once the user lands back here.
     if (!session) {
-      const pendingCheckout = buildPendingCheckout({ sku, source, returnUrl, taskSize, quantity })
+      trackMonetizationEvent({
+        eventType: "offer_click", plan: sku, source, path: returnUrl,
+        metadata: { clickId, quantity, ...(taskSize ? { taskSize } : {}) },
+      })
+      const pendingCheckout = buildPendingCheckout({ sku, source, returnUrl, taskSize, quantity, clickId })
       window.localStorage.setItem(PENDING_CHECKOUT_STORAGE_KEY, JSON.stringify(pendingCheckout))
       await signIn("google", { callbackUrl: returnUrl })
       return
@@ -66,7 +64,7 @@ export function CheckoutButton({
       const response = await fetch("/api/create-checkout-session", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ sku, returnUrl, source, taskSize, quantity }),
+        body: JSON.stringify({ sku, returnUrl, source, taskSize, quantity, clickId }),
       })
       const data = await response.json()
 
@@ -77,7 +75,7 @@ export function CheckoutButton({
         throw new Error("No checkout URL returned")
       }
 
-      window.location.href = data.url
+      redirectToCheckout(data)
     } catch (error) {
       console.error("Error creating checkout session:", error)
       toast({
@@ -94,7 +92,7 @@ export function CheckoutButton({
       {isLoading || status === "loading" ? (
         <>
           <Loader2 className="h-4 w-4 animate-spin" />
-          {isLoading ? loadingLabel : "Getting checkout ready..."}
+          {isLoading ? loadingLabel : "One moment…"}
         </>
       ) : (
         children

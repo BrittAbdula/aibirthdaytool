@@ -1,6 +1,7 @@
 'use client';
 
 import { useCallback, useEffect, useMemo, useState } from 'react';
+import type { PaymentFunnelStats } from '@/lib/payment-funnel-stats';
 import { addDays, format } from 'date-fns';
 import { AlertTriangle, CheckCircle2, RefreshCw } from 'lucide-react';
 import { signIn, useSession } from 'next-auth/react';
@@ -23,6 +24,8 @@ import {
   YAxis,
 } from 'recharts';
 
+import type { FreeModelStats } from '@/lib/free-model-stats';
+import { FreeModelComparison } from '@/components/stats/FreeModelComparison';
 import { PurchaseStats } from '@/components/stats/PurchaseStats';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -112,6 +115,7 @@ interface MonetizationSourceStat {
 }
 
 interface StatsResponse {
+  paymentFunnel: PaymentFunnelStats;
   meta: {
     startDate: string;
     endDate: string;
@@ -161,6 +165,7 @@ interface StatsResponse {
   userActionStats: Array<{ dt: string; action: string; count: number }>;
   userCallVolumeStats: UserCallVolumeStat[];
   modelHealthStats: ModelHealthStat[];
+  freeModelStats: FreeModelStats[];
   cardTypeConversionStats: CardTypeConversionStat[];
   monetizationSourceStats: MonetizationSourceStat[];
 }
@@ -177,6 +182,7 @@ const STATUS_LABELS: Record<string, string> = {
   paused: '已暂停',
 };
 
+const formatFunnelRate = (count: number, total: number) => total ? `${(100 * count / total).toFixed(1)}% (${count}/${total})` : '— (0/0)';
 const formatNumber = (value: number) => new Intl.NumberFormat('zh-CN').format(value);
 const formatPercent = (value: number | null) => value === null ? '—' : `${value.toFixed(1)}%`;
 const formatMoney = (cents: number, currency = 'usd') => new Intl.NumberFormat('zh-CN', {
@@ -250,6 +256,13 @@ function pivotActions(rows: StatsResponse['userActionStats']) {
   };
 }
 
+function utcPreset(days: number): DateRange {
+  const now = new Date();
+  // The picker reads local calendar fields while the API treats their labels as UTC.
+  const to = new Date(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate());
+  return { from: addDays(to, 1 - days), to };
+}
+
 export default function StatsPage() {
   const router = useRouter();
   const { status } = useSession();
@@ -257,10 +270,7 @@ export default function StatsPage() {
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [date, setDate] = useState<DateRange | undefined>({
-    from: addDays(new Date(), -29),
-    to: new Date(),
-  });
+  const [date, setDate] = useState<DateRange | undefined>(() => utcPreset(30));
 
   const fetchStats = useCallback(async (background = false) => {
     if (!date?.from || !date?.to) return;
@@ -307,15 +317,14 @@ export default function StatsPage() {
     [data?.cardTypeConversionStats]
   );
   const funnelData = data ? [
-    { name: '升级意向', users: data.subscriptions.funnel.upgradeIntent },
-    { name: '点击购买', users: data.subscriptions.funnel.ctaUsers },
-    { name: '创建结账', users: data.subscriptions.funnel.checkoutUsers },
-    { name: '订阅激活', users: data.subscriptions.funnel.activatedUsers },
+    { name: '报价曝光', users: data.paymentFunnel.viewers },
+    { name: '点击购买', users: data.paymentFunnel.clickers },
+    { name: '创建结账', users: data.paymentFunnel.checkoutUsers },
+    { name: '实际付款', users: data.paymentFunnel.paidUsers },
   ] : [];
 
   const setPreset = (days: number) => {
-    const to = new Date();
-    setDate({ from: addDays(to, -(days - 1)), to });
+    setDate(utcPreset(days));
   };
 
   if (loading) return <LoadingDashboard />;
@@ -338,6 +347,8 @@ export default function StatsPage() {
   }
 
   const { overview, subscriptions, meta } = data;
+  const requestedTab = typeof window !== 'undefined' ? new URLSearchParams(window.location.search).get('tab') : null;
+  const initialTab = requestedTab === 'models' || requestedTab === 'subscriptions' ? requestedTab : 'overview';
   const statusTotal = subscriptions.statusMix.reduce((sum, item) => sum + item.count, 0);
 
   return (
@@ -372,7 +383,7 @@ export default function StatsPage() {
           </div>
         )}
 
-        <Tabs defaultValue="overview" className="space-y-6">
+        <Tabs defaultValue={initialTab} className="space-y-6">
           <TabsList className="grid h-auto w-full grid-cols-2 gap-1 bg-white p-1 shadow-sm sm:grid-cols-4">
             <TabsTrigger value="overview">总览</TabsTrigger>
             <TabsTrigger value="subscriptions">订阅与收入</TabsTrigger>
@@ -477,7 +488,7 @@ export default function StatsPage() {
               <Card>
                 <CardHeader>
                   <CardTitle>购买漏斗（唯一用户）</CardTitle>
-                  <p className="text-sm text-slate-500">重复打开或点击不会重复计数。</p>
+                  <p className="text-sm text-slate-500">按登录用户依序统计所选期间的曝光、点击、正式建单，再关联同一会话截至当前的实际付款。</p>
                 </CardHeader>
                 <CardContent className="space-y-5">
                   <div className="h-[250px]">
@@ -492,14 +503,35 @@ export default function StatsPage() {
                     </ResponsiveContainer>
                   </div>
                   <div className="grid grid-cols-2 gap-3 text-sm sm:grid-cols-4">
-                    <div><p className="text-slate-500">意向→点击</p><strong>{formatPercent(subscriptions.funnel.intentToCtaRate)}</strong></div>
-                    <div><p className="text-slate-500">点击→结账</p><strong>{formatPercent(subscriptions.funnel.ctaToCheckoutRate)}</strong></div>
-                    <div><p className="text-slate-500">结账→激活</p><strong>{formatPercent(subscriptions.funnel.checkoutToActivationRate)}</strong></div>
-                    <div><p className="text-slate-500">整体转化</p><strong>{formatPercent(subscriptions.funnel.intentToActivationRate)}</strong></div>
+                    <div><p className="text-slate-500">曝光→点击</p><strong>{formatFunnelRate(data.paymentFunnel.clickers, data.paymentFunnel.viewers)}</strong></div>
+                    <div><p className="text-slate-500">点击→结账</p><strong>{formatFunnelRate(data.paymentFunnel.checkoutUsers, data.paymentFunnel.clickers)}</strong></div>
+                    <div><p className="text-slate-500">结账→实收</p><strong>{formatFunnelRate(data.paymentFunnel.paidUsers, data.paymentFunnel.checkoutUsers)}</strong></div>
+                    <div><p className="text-slate-500">未付费用户曝光→首次付款</p><strong>{formatFunnelRate(data.paymentFunnel.firstBuyers, data.paymentFunnel.eligibleViewers)}</strong></div>
                   </div>
                 </CardContent>
               </Card>
             </section>
+
+            <Card>
+              <CardHeader>
+                <CardTitle>正式结账会话对账</CardTitle>
+                <p className="text-sm text-slate-500">按建单日期和来源统计，每个 Stripe 会话计一次。跳转、取消回站和支付失败可与后续实收重合。未确认表示尚无实收或过期记录，历史会话可能缺少相关事件。</p>
+              </CardHeader>
+              <CardContent className="overflow-x-auto">
+                <p className="mb-3 text-sm">本期共创建 {formatNumber(data.paymentFunnel.sources.reduce((sum, row) => sum + row.sessions, 0))} 个正式会话。按收款日期统计，本期卡包实收 {formatNumber(data.paymentFunnel.periodPackOrders)} 笔，订阅正额账单 {formatNumber(data.paymentFunnel.periodSubscriptionInvoices)} 张（含续费）。</p>
+                <Table>
+                  <TableHeader><TableRow>{['建单来源', '建单', '发起跳转', '取消回站', '已过期', '支付失败', '卡包实收', '订阅实收', '未确认', '会话成交率'].map(label => <TableHead className="whitespace-nowrap" key={label}>{label}</TableHead>)}</TableRow></TableHeader>
+                  <TableBody>
+                    {data.paymentFunnel.sources.map(row => <TableRow key={row.source}>
+                      <TableCell>{row.source}</TableCell>
+                      {[row.sessions,row.redirects,row.cancellations,row.expired,row.failed,row.packPaid,row.subscriptionPaid,row.unconfirmed].map((n,i) => <TableCell key={i}>{formatNumber(n)}</TableCell>)}
+                      <TableCell>{formatFunnelRate(row.packPaid + row.subscriptionPaid, row.sessions)}</TableCell>
+                    </TableRow>)}
+                    {!data.paymentFunnel.sources.length && <TableRow><TableCell colSpan={10}>所选期间没有正式结账会话</TableCell></TableRow>}
+                  </TableBody>
+                </Table>
+              </CardContent>
+            </Card>
 
             <Card>
               <CardHeader><CardTitle>变现来源明细</CardTitle></CardHeader>
@@ -556,6 +588,7 @@ export default function StatsPage() {
           </TabsContent>
 
           <TabsContent value="models" className="space-y-6">
+            <FreeModelComparison rows={data.freeModelStats ?? []} />
             <Card>
               <CardHeader><CardTitle>模型健康与行为信号</CardTitle><p className="text-sm text-slate-500">成功/失败率用于可靠性判断；保存和发送率用于观察下游价值。</p></CardHeader>
               <CardContent className="space-y-5">

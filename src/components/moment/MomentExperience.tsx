@@ -5,16 +5,8 @@ import confetti from 'canvas-confetti'
 import { renderResolutionText, type MomentConfig, type MomentResponse } from '@/lib/moment-config'
 
 // The interactive layer of a shared card: the sender's words type out,
-// then a playful ask appears ("Forgive me?") whose "no" button dodges away.
-// Mounted below CardDisplay on /to/[cardId]; waits for the envelope reveal.
-
-export const CARD_REVEALED_EVENT = 'mtc:card-revealed'
-
-interface MomentTheme {
-  accent: string
-  textColor: string
-  buttonGradient: string
-}
+// then a playful ask appears ("Will you be mine?") whose "no" button dodges away.
+// RecipientStage mounts it once the envelope is open.
 
 interface MomentExperienceProps {
   editedCardId: string
@@ -22,12 +14,11 @@ interface MomentExperienceProps {
   message?: string | null
   config: MomentConfig
   existingResponse: MomentResponse | null
-  theme: MomentTheme
+  accent: string
 }
 
-type Phase = 'waiting' | 'typing' | 'ask' | 'resolved'
+type Phase = 'typing' | 'ask' | 'resolved'
 
-const REVEAL_FALLBACK_MS = 12000
 const TYPE_INTERVAL_MS = 45
 // Taps the "no" button tolerates in place before it starts fleeing
 const INLINE_TAPS = 2
@@ -42,9 +33,8 @@ export default function MomentExperience({
   message,
   config,
   existingResponse,
-  theme,
+  accent,
 }: MomentExperienceProps) {
-  const [phase, setPhase] = useState<Phase>(existingResponse ? 'resolved' : 'waiting')
   const [typedChars, setTypedChars] = useState(0)
   const [noClicks, setNoClicks] = useState(0)
   const [noPos, setNoPos] = useState<{ x: number; y: number } | null>(null)
@@ -52,20 +42,9 @@ export default function MomentExperience({
   const askRef = useRef<HTMLDivElement>(null)
 
   const fullMessage = message?.trim() || ''
+  const [phase, setPhase] = useState<Phase>(existingResponse ? 'resolved' : fullMessage ? 'typing' : 'ask')
 
-  // Stage 1: wait for the envelope to open (CardDisplay dispatches the event)
-  useEffect(() => {
-    if (phase !== 'waiting') return
-    const advance = () => setPhase(fullMessage ? 'typing' : 'ask')
-    window.addEventListener(CARD_REVEALED_EVENT, advance)
-    const fallback = window.setTimeout(advance, REVEAL_FALLBACK_MS)
-    return () => {
-      window.removeEventListener(CARD_REVEALED_EVENT, advance)
-      window.clearTimeout(fallback)
-    }
-  }, [phase, fullMessage])
-
-  // Stage 2: type the sender's words line by line
+  // Type the sender's words line by line
   useEffect(() => {
     if (phase !== 'typing') return
     if (prefersReducedMotion()) {
@@ -132,13 +111,11 @@ export default function MomentExperience({
       particleCount: 90,
       spread: 100,
       origin: { x: 0.5, y: 0.55 },
-      colors: [theme.accent, '#ffffff', '#e5b72e', '#f8b7c7'],
+      colors: [accent, '#ffffff', '#e5b72e', '#f8b7c7'],
       scalar: 0.9,
       ticks: 240,
     })
-  }, [noClicks, recordAnswer, theme.accent])
-
-  if (phase === 'waiting') return null
+  }, [noClicks, recordAnswer, accent])
 
   const yesScale = 1 + Math.min(noClicks, 8) * 0.12
   const noScale = Math.max(0.45, 1 - noClicks * 0.08)
@@ -146,55 +123,29 @@ export default function MomentExperience({
   const resolution = renderResolutionText(config, recipientName)
 
   return (
-    <div className="mt-4 sm:mt-6">
-      {/* Typed message */}
-      {fullMessage && phase !== 'resolved' && (
-        <div className="p-4">
-          <div className="relative">
-            <div className="absolute -left-2 -top-2 text-lg opacity-60">❝</div>
-            <p
-              className="italic text-center font-serif text-lg px-4 whitespace-pre-wrap"
-              style={{ color: theme.textColor }}
-            >
-              {phase === 'typing' ? fullMessage.slice(0, typedChars) : fullMessage}
-              {phase === 'typing' && typedChars < fullMessage.length && (
-                <span className="animate-pulse" style={{ color: theme.accent }}>▍</span>
-              )}
-            </p>
-            {phase !== 'typing' && <div className="absolute -right-2 -bottom-2 text-lg opacity-60">❞</div>}
-          </div>
-        </div>
+    <div className="rc-moment">
+      {fullMessage && (
+        <article className="rc-letter" data-long={fullMessage.length > 280 || undefined}>
+          {/* The untyped rest is laid out but invisible, so the page does not grow as it types. */}
+          <p className="rc-body" aria-label={fullMessage}>
+            {phase === 'typing' ? <>{fullMessage.slice(0, typedChars)}<span className="opacity-0">{fullMessage.slice(typedChars)}</span></> : fullMessage}
+          </p>
+        </article>
       )}
 
-      {/* The Ask */}
       {phase === 'ask' && (
-        <div ref={askRef} className="mt-6 text-center animate-[fadeUp_0.8s_ease-out_forwards]">
-          <h2 className="font-serif text-3xl sm:text-4xl font-semibold mb-6" style={{ color: theme.textColor }}>
-            {config.askText}
-          </h2>
-          <div className="flex items-center justify-center gap-4 min-h-[64px]">
+        <div ref={askRef} className="rc-ask">
+          <h2>{config.askText}</h2>
+          <div>
+            <button type="button" onClick={handleYes} className="rc-yes" style={{ transform: `scale(${yesScale})` }}>{config.yesLabel}</button>
             <button
-              onClick={handleYes}
-              className="rounded-full px-8 py-3.5 font-semibold text-white shadow-lg transition-transform duration-300 hover:scale-105"
-              style={{ background: theme.buttonGradient, transform: `scale(${yesScale})` }}
-            >
-              {config.yesLabel}
-            </button>
-            <button
+              type="button"
               ref={noButtonRef}
               onClick={dodge}
               onMouseEnter={noClicks > INLINE_TAPS ? dodge : undefined}
               onTouchStart={noClicks > INLINE_TAPS ? dodge : undefined}
-              className="rounded-full border-2 px-6 py-3 font-medium bg-white/70 backdrop-blur-sm transition-all duration-300"
-              style={{
-                borderColor: `${theme.accent}55`,
-                color: theme.accent,
-                transform: `scale(${noScale})`,
-                opacity: Math.max(0.55, 1 - noClicks * 0.05),
-                ...(noPos
-                  ? { position: 'fixed', left: noPos.x, top: noPos.y, zIndex: 50 }
-                  : {}),
-              }}
+              className="rc-no"
+              style={{ transform: `scale(${noScale})`, ...(noPos ? { position: 'fixed', left: noPos.x, top: noPos.y, zIndex: 50 } : {}) }}
             >
               {noClicks === 0 ? config.noLabel : dodgePhrase}
             </button>
@@ -202,21 +153,10 @@ export default function MomentExperience({
         </div>
       )}
 
-      {/* Resolution */}
       {phase === 'resolved' && (
-        <div className="mt-6 text-center animate-[fadeUp_0.8s_ease-out_forwards]">
-          <div
-            className="inline-block px-8 py-6 rounded-2xl bg-white/60 backdrop-blur-sm border border-white/70 shadow-sm"
-          >
-            <p className="font-serif text-xl sm:text-2xl" style={{ color: theme.textColor }}>
-              {resolution}
-            </p>
-            {existingResponse && (
-              <p className="mt-2 text-xs opacity-70" style={{ color: theme.textColor }}>
-                Answered {new Date(existingResponse.answeredAt).toLocaleDateString()}
-              </p>
-            )}
-          </div>
+        <div className="rc-ask">
+          <h2>{resolution}</h2>
+          {existingResponse && <p>Answered {new Date(existingResponse.answeredAt).toLocaleDateString()}</p>}
         </div>
       )}
     </div>

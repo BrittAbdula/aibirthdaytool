@@ -1,0 +1,98 @@
+/* My Cards: an envelope for every person, and what they wrote back. */
+
+.mc-button { display: inline-flex; min-height: 50px; align-items: center; justify-content: center; gap: 8px; padding: 0 24px; border-radius: 99px; background: #B4375F; color: #FFF; font-weight: 600; white-space: nowrap; transition: background-color .2s ease; }
+.mc-pair { display: flex; gap: 10px; }
+.mc-pair > * { flex: 1; padding: 0 12px; }
+.mc-button:hover { background: #9C2C50; }
+.mc-button:disabled { opacity: .6; }
+.mc-button[data-quiet] { background: transparent; color: #202A3D; box-shadow: inset 0 0 0 1.5px #D9BFC4; }
+.mc-button[data-quiet]:hover { background: #FFF; box-shadow: inset 0 0 0 1.5px #B4375F; }
+.mc-link { display: inline-flex; min-height: 44px; align-items: center; gap: 6px; font-weight: 600; color: #B4375F; text-underline-offset: 4px; }
+.mc-link:hover { text-decoration: underline; }
+.mc-button:focus-visible, .mc-link:focus-visible, .mc-note:focus-visible, .mc-actions > :focus-visible, .occ-pick:focus-visible { outline: 3px solid #B4375F; outline-offset: 2px; }
+
+/* ————— Envelope. Drawn in cqw, so one drawing serves every size. ————— */
+.mail { container-type: inline-size; position: relative; display: block; width: 100%; aspect-ratio: 1 / 1.1; font-family: var(--font-hand), cursive; }
+.mail > * { position: absolute; display: block; }
+.mail-flap { left: 0; right: 0; bottom: 56cqw; height: 34cqw; background: var(--liner); clip-path: polygon(0 100%, 100% 100%, 53% 3%, 50% 0, 47% 3%); }
+.mail-flap::after { content: ''; position: absolute; inset: 0; background: linear-gradient(transparent 40%, rgba(40, 10, 20, .2)); }
+.mail-cards { left: 19cqw; right: 19cqw; top: 3cqw; height: 87cqw; transition: transform .4s cubic-bezier(.2, .8, .2, 1.1); }
+.mail-card { position: absolute; inset: 0; display: grid; align-items: center; transform-origin: 50% 85%; }
+.mail-card:nth-last-child(2) { transform: rotate(8deg) translateX(5cqw); }
+.mail-card:nth-last-child(3) { transform: rotate(-8deg) translateX(-5cqw); }
+.mail-front {
+  left: 0; right: 0; bottom: 0; height: 57cqw; border-radius: 1.4cqw 1.4cqw 2.2cqw 2.2cqw; background: linear-gradient(rgba(255, 255, 255, .13), transparent 9%), var(--paper); color: var(--ink);
+  box-shadow: 0 -1px 0 rgba(255, 255, 255, .22), 0 -2cqw 4cqw -2cqw rgba(40, 10, 20, .4), 0 1px 2px rgba(32, 42, 61, .2);
+}
+.mail-front b { position: absolute; left: 7cqw; right: 7cqw; top: 53%; overflow: hidden; text-align: center; text-overflow: ellipsis; white-space: nowrap; font-size: max(9cqw, var(--name)); font-weight: 600; line-height: 1.25; transform: translateY(-50%); }
+.mail[data-reply] .mail-front b { top: 41%; }
+.mail-front i { position: absolute; right: 4.5cqw; top: 4.5cqw; width: 11cqw; height: 13cqw; background: linear-gradient(var(--stamp) 0 0) center / 7.4cqw 9.4cqw no-repeat, #FFFDF8; box-shadow: 0 0 0 .5px rgba(32, 42, 61, .2); }
+.mail-reply { right: -2cqw; bottom: -3cqw; max-width: 86cqw; padding: 2.6cqw 5cqw 3cqw; border-radius: 1cqw; background: #FFFDF7; box-shadow: 0 1px 2px rgba(32, 42, 61, .2), 0 4cqw 6cqw -3cqw rgba(60, 28, 42, .55); font-size: max(17px, 8.6cqw); font-weight: 600; line-height: 1.05; color: #26304A; text-align: left; text-wrap: balance; transform: rotate(-3deg); }
+
+.mail-open { position: relative; z-index: 1; display: block; width: 100%; padding: 0 5%; border-radius: 8px; outline: none; }
+.mail-open:not(:disabled):hover .mail-cards { transform: translateY(-5%); }
+.mail-open:focus-visible .mail-front { outline: 3px solid #B4375F; outline-offset: 3px; }
+.mail-label { margin-top: 11px; padding: 14px 5% 0; font-size: 14px; line-height: 1.45; color: #525B70; }
+.mail-label p { margin: 0; }
+.mail-label strong { font-size: 15px; font-weight: 600; color: #202A3D; overflow-wrap: anywhere; }
+.mail-news { display: inline-flex; align-items: center; gap: 5px; font-weight: 600; color: #28503F; }
+
+/* ————— Replies ————— */
+.mc-replies { display: flex; gap: 16px; margin: 0 -16px; padding: 12px 16px 26px; overflow-x: auto; scroll-snap-type: x proximity; scroll-padding: 16px; scrollbar-width: none; list-style: none; }
+.mc-replies li { flex: 0 0 min(74vw, 270px); scroll-snap-align: start; }
+.mc-note { display: flex; width: 100%; height: 100%; min-height: 146px; flex-direction: column; justify-content: space-between; gap: 16px; padding: 20px 20px 16px; border-radius: 3px; background: linear-gradient(transparent calc(50% - 5px), rgba(60, 40, 40, .05) 50%, transparent calc(50% + 7px)), #FFFDF7; box-shadow: 0 1px 2px rgba(32, 42, 61, .14), 0 18px 26px -20px rgba(60, 28, 42, .6); text-align: left; transition: transform .3s cubic-bezier(.2, .8, .2, 1); }
+.mc-replies li:nth-child(odd) .mc-note { transform: rotate(-1deg); }
+.mc-replies li:nth-child(even) .mc-note { transform: rotate(.9deg); }
+.mc-replies .mc-note:hover { transform: translateY(-4px); }
+.mc-note q { quotes: none; font-family: var(--font-hand), cursive; font-size: 30px; font-weight: 600; line-height: 1.05; color: #26304A; }
+.mc-note span { font-size: 14px; line-height: 1.4; color: #525B70; }
+.mc-note b { font-weight: 600; color: #202A3D; }
+@media (min-width: 1024px) { .mc-replies { display: grid; margin: 0; padding: 14px 0 34px; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 28px; overflow: visible; } }
+
+/* ————— Cards that are not finished ————— */
+.mc-wait { position: relative; height: 100%; display: grid; align-items: end; padding: 0 4%; }
+.mc-wait .lc-root { opacity: .38; }
+.mc-wait p, .mc-lost p { margin: 0; }
+.mc-wait > p { position: absolute; left: 12%; right: 12%; top: 50%; padding: 10px 12px; border-radius: 3px; background: #FFFDF7; box-shadow: 0 1px 2px rgba(32, 42, 61, .2), 0 14px 18px -12px rgba(60, 28, 42, .5); text-align: center; font-family: var(--font-hand), cursive; font-size: 21px; font-weight: 600; line-height: 1.1; color: #26304A; transform: translateY(-50%) rotate(-2deg); }
+.mc-lost { display: flex; height: 100%; flex-direction: column; justify-content: center; gap: 8px; padding: 16px 14px; border-radius: 6px 6px 0 0; background: #F8E9E6; text-align: center; font-size: 14px; line-height: 1.45; color: #5C4A54; }
+.mc-lost strong { font-size: 16px; color: #202A3D; }
+
+/* ————— Choosing what to delete ————— */
+.mc-tick { position: absolute; z-index: 3; left: 9%; top: 4px; display: grid; width: 30px; height: 30px; place-items: center; border-radius: 99px; background: #FFF; box-shadow: 0 0 0 1.5px #8A6C76, 0 3px 8px rgba(32, 42, 61, .25); color: transparent; pointer-events: none; }
+[aria-pressed='true'] .mc-tick { background: #B4375F; box-shadow: 0 0 0 1.5px #B4375F; color: #FFF; }
+.mc-bar { position: fixed; z-index: 40; left: 50%; bottom: max(16px, env(safe-area-inset-bottom)); display: flex; width: min(520px, 100vw - 24px); min-height: 64px; align-items: center; gap: 8px; padding: 8px 8px 8px 22px; border-radius: 99px; background: #202A3D; color: #FFF; box-shadow: 0 18px 40px -14px rgba(20, 24, 40, .7); transform: translateX(-50%); }
+.mc-bar p { flex: 1; margin: 0; font-size: 15px; }
+.mc-bar button { min-height: 48px; padding: 0 20px; border-radius: 99px; font-size: 15px; font-weight: 600; }
+.mc-bar button:first-of-type { padding: 0 12px; color: #E6E9F0; }
+.mc-bar button:last-of-type { background: #FFF; color: #A3203F; }
+.mc-bar button:disabled { opacity: .45; }
+.mc-bar button:focus-visible { outline: 3px solid #F2B7AE; outline-offset: 2px; }
+
+.mc-answer { margin: 0; font-family: var(--font-hand), cursive; font-size: 34px; font-weight: 600; line-height: 1.05; color: #B4375F; }
+.mc-actions { display: flex; flex-wrap: wrap; column-gap: 20px; font-size: 15px; color: #475066; }
+.mc-actions > * { display: inline-flex; min-height: 44px; align-items: center; gap: 5px; border-radius: 4px; text-decoration: underline; text-underline-offset: 4px; }
+.mc-actions > *:hover { color: #202A3D; }
+
+/* ————— Next occasion ————— */
+.occ.occ { display: grid; width: min(900px, 100vw - 24px); max-width: none; max-height: 92svh; gap: 6px; padding: 28px 20px 18px; overflow-y: auto; border: 0; border-radius: 18px; background: #FFF8F6; }
+.occ-title { padding-right: 36px; font-family: var(--font-caveat), Georgia, serif; font-size: 1.8rem; font-weight: 600; line-height: 1.12; letter-spacing: -.01em; color: #202A3D; overflow-wrap: anywhere; }
+.occ-note { font-size: 15px; line-height: 1.5; color: #525B70; }
+.occ-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 20px 16px; margin: 16px 0 6px; padding: 0; list-style: none; }
+.occ-pick { display: block; border-radius: 8px; text-align: center; font-weight: 600; color: #202A3D; }
+.occ-pick > span { display: block; margin-bottom: 10px; transition: transform .3s cubic-bezier(.2, .8, .2, 1); }
+.occ-pick:hover > span, .occ-pick[data-picked] > span { transform: translateY(-6px) rotate(-1deg); }
+@media (min-width: 640px) { .occ.occ { padding: 36px 36px 22px; } .occ-grid { grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 22px 20px; } }
+
+/* ————— Signed out ————— */
+.mc-out { display: grid; max-width: 80rem; min-height: calc(100svh - 64px); margin: 0 auto; padding: 48px 16px 72px; align-content: start; gap: 56px; }
+.mc-out-art { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); align-items: end; }
+.mc-out-art .mail-reply { font-size: 10cqw; }
+.mc-out-art .mail:nth-child(1) { transform: translate(8%, 4%) rotate(-7deg); }
+.mc-out-art .mail:nth-child(2) { z-index: 1; transform: scale(1.16); }
+.mc-out-art .mail:nth-child(3) { transform: translate(-8%, 4%) rotate(6deg); }
+@media (min-width: 640px) { .mc-out { padding-inline: 24px; } }
+@media (min-width: 1024px) { .mc-out { align-content: center; grid-template-columns: minmax(0, 26rem) minmax(0, 1fr); align-items: center; gap: 72px; padding-inline: 32px; } }
+
+@media (prefers-reduced-motion: reduce) {
+  .mail-cards, .mc-note, .occ-pick > span { transition: none !important; }
+}

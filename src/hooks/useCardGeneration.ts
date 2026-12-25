@@ -1,8 +1,10 @@
 // hooks/useCardGeneration.ts
 import { useState, useCallback, useRef, useEffect } from 'react';
 import type { OutputFormat } from '@/lib/style-presets';
-import confetti from 'canvas-confetti';
 import { useSession, signIn } from 'next-auth/react';
+import { occasionGroup } from '@/lib/card-intent';
+import { trackCard } from '@/lib/card-events';
+import { getSampleAttribution } from '@/lib/interactive-sample-events';
 import { getCardStatusPollingDelay } from '@/lib/card-status';
 
 interface CardGenerationOptions {
@@ -25,7 +27,7 @@ interface ImageState {
   isLoading: boolean;
   progress: number;
   error: string | null;
-  format?: 'svg' | 'image' | 'video'; // Add format tracking
+  format?: 'svg' | 'html' | 'image' | 'video'; // Add format tracking
   animationTimer?: NodeJS.Timeout; // Store timer ID here
 }
 
@@ -35,15 +37,13 @@ export const useCardGeneration = () => {
   const [globalLoading, setGlobalLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [showAuthDialog, setShowAuthDialog] = useState(false);
+  const submittingRef = useRef(false);
+  const retryRequests = useRef(new Map<string, string>());
   const pendingAuthRef = useRef<boolean>(false);
   const [savedAuthData, setSavedAuthData] = useState<CardGenerationOptions | null>(null);
 
-  const imageRefs = useRef<Array<HTMLDivElement | null>>([]); // Pass this ref from parent
-
   // Function to initialize image states with default values
   const initializeImageStates = useCallback((count: number, defaultUrl: string) => {
-    if (imageStates.length > 0) return; // Don't re-initialize if states already exist
-    
     const initialStates: ImageState[] = Array.from({ length: count }).map(() => ({
       url: defaultUrl,
       id: '',
@@ -53,22 +53,7 @@ export const useCardGeneration = () => {
       error: null
     }));
     
-    setImageStates(initialStates);
-  }, [imageStates.length]);
-
-  const triggerConfettiForImage = useCallback((index: number) => {
-    const imageRef = imageRefs.current[index];
-    if (imageRef) {
-      const rect = imageRef.getBoundingClientRect();
-      const x = (rect.left + rect.width / 2) / window.innerWidth;
-      const y = (rect.top + rect.height / 2) / window.innerHeight;
-      confetti({
-        particleCount: 50,
-        spread: 50,
-        origin: { x, y: y - 0.1 },
-        zIndex: 9999
-      });
-    }
+    setImageStates(current => current.length ? current : initialStates);
   }, []);
 
   // Cleanup timers on unmount
@@ -95,6 +80,8 @@ export const useCardGeneration = () => {
       return { success: false, error: 'auth' }; 
     }
 
+    if (submittingRef.current) return { success: false, error: 'already_processing' };
+    submittingRef.current = true;
     setError(null);
     setGlobalLoading(true);
     
@@ -143,7 +130,8 @@ export const useCardGeneration = () => {
     try {
       const generatePromises = initialImageStates.map(async (initialState, index) => {
         const payload: Record<string, any> = {
-          cardType, size, modelId, ...formData, variationIndex: index
+          cardType, size, modelId, ...formData, variationIndex: index,
+          ...(generationFormat === 'html' && getSampleAttribution() ? { sampleAttribution: getSampleAttribution() } : {})
         };
         if (referenceImageUrls && referenceImageUrls.length) {
           payload.referenceImageUrls = referenceImageUrls;
@@ -159,10 +147,27 @@ export const useCardGeneration = () => {
           payload.previousCardId = previousCardId; // Ensure previousCardId is passed
         }
 
+        const requestFingerprint = JSON.stringify(payload);
+        const requestId = retryRequests.current.get(requestFingerprint) || crypto.randomUUID();
+        retryRequests.current.set(requestFingerprint, requestId);
+        payload.requestId = requestId;
         try {
-          const response = await fetch('/api/generate-card', {
-            method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload),
-          });
+          let response: Response | undefined;
+          for (let attempt = 0; attempt < 2; attempt++) {
+            const controller = new AbortController();
+            const timer = setTimeout(() => controller.abort(), 20000);
+            try {
+              response = await fetch('/api/generate-card', {
+                method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload), signal: controller.signal,
+              });
+              if (response.status < 500) break;
+            } catch (error) {
+              if (attempt === 1) throw error;
+            } finally { clearTimeout(timer); }
+          }
+          // A lost acknowledgement retries the SAME reservation, even if its
+          // first request spent the last available card credit.
+          if (!response) throw new Error('Could not connect. Your details are saved. Please try again.');
 
           if (!response.ok) {
             let errorPayload: { error?: string; message?: string } = {};
@@ -179,9 +184,12 @@ export const useCardGeneration = () => {
           }
 
           const { cardId } = await response.json();
+          const event = { cardId, entry: 'generator', format: generationFormat,
+            occasion: occasionGroup(cardType), writingMode: formData.writingMode || 'write' } as const;
+          trackCard('generation_submitted', event);
           let isCompleted = false;
           const startPollingTime = Date.now();
-          const maxPollingDuration = generationFormat === 'svg' ? 180000 : 300000;
+          const maxPollingDuration = ['svg', 'html'].includes(generationFormat) ? 610000 : 300000;
 
           // Update the state with the generated cardId
           setImageStates(prev => {
@@ -198,7 +206,9 @@ export const useCardGeneration = () => {
             await new Promise(resolve => setTimeout(resolve, pollingDelay));
             if (isCompleted) break; // Check again after delay
 
-            const statusResponse = await fetch(`/api/card-status?cardId=${cardId}`);
+            let statusResponse: Response;
+            try { statusResponse = await fetch(`/api/card-status?cardId=${cardId}`); }
+            catch { continue; } // A disconnect does not cancel the background job.
             if (!statusResponse.ok) {
               console.error(`Failed to check status for ${cardId}, retrying...`);
               setImageStates(prev => {
@@ -213,7 +223,10 @@ export const useCardGeneration = () => {
 
             const statusData = await statusResponse.json();
             if (statusData.status === 'failed') {
-              throw new Error(statusData.errorMessage || 'Generation failed');
+              retryRequests.current.delete(requestFingerprint);
+              throw new Error(statusData.refunded
+                ? 'We couldn’t finish this card. Your card credit has been returned. Your details are saved—please try again.'
+                : 'We couldn’t finish this card. Your details are saved—please try again.');
             }
             isCompleted = statusData.status === 'completed';
             
@@ -235,7 +248,7 @@ export const useCardGeneration = () => {
                 case 'completed': 
                   newProgress = 100; 
                   newIsLoading = false; 
-                  newUrl = statusData.r2Url || (statusData.responseContent ? `data:image/svg+xml;charset=utf-8,${encodeURIComponent(statusData.responseContent)}` : currentState.url);
+                  newUrl = statusData.r2Url || (statusData.responseContent && generationFormat !== 'html' ? `data:image/svg+xml;charset=utf-8,${encodeURIComponent(statusData.responseContent)}` : currentState.url);
                   newSvgContent = statusData.responseContent || currentState.svgContent;
                   break;
               }
@@ -270,15 +283,16 @@ export const useCardGeneration = () => {
               if (!currentState) return prev;
               // Clear timer on timeout
               if (currentState.animationTimer) clearInterval(currentState.animationTimer);
-              newStates[index] = { ...currentState, isLoading: false, progress: currentState.progress, error: currentState.error || 'Generation timed out', animationTimer: undefined };
+              newStates[index] = { ...currentState, isLoading: false, progress: currentState.progress, error: currentState.error || 'Still processing. Check My Cards for your saved result.', animationTimer: undefined };
               return newStates;
             });
-            throw new Error('Card generation timed out for image ' + (index + 1));
+            throw new Error('Your card is still processing. Open My Cards to check it; you do not need to generate it again.');
           }
 
-          // If completed, trigger confetti and return success
+          trackCard('generation_completed', event);
+          // The reveal in CardGenerator does the celebrating
           if (isCompleted) {
-            setTimeout(() => triggerConfettiForImage(index), 200);
+            retryRequests.current.delete(requestFingerprint);
             return { success: true, index };
           }
           // Should not reach here if logic is correct, but as fallback:
@@ -334,7 +348,7 @@ export const useCardGeneration = () => {
         // For now, leaving the feedback mode logic in CardGenerator component as it was
       }
 
-      return { success: failedResults.length === 0, results }; // Return results for parent to inspect if needed
+      return { success: failedResults.length === 0, error: failedResults[0]?.error as string | undefined, results };
 
     } catch (outerError: any) {
       // Handle top-level errors (auth, rate_limit re-thrown)
@@ -347,10 +361,11 @@ export const useCardGeneration = () => {
 
     } finally {
       // Global loading is false when all promises in Promise.all have settled
+      submittingRef.current = false;
       setGlobalLoading(false);
       // Individual timers are cleared within each promise now or by useEffect on unmount
     }
-  }, [session, triggerConfettiForImage, setShowAuthDialog]);
+  }, [session, setShowAuthDialog]);
 
   // Effect to handle post-auth generation
   useEffect(() => {
@@ -375,7 +390,6 @@ export const useCardGeneration = () => {
     error,
     showAuthDialog,
     setShowAuthDialog,
-    imageRefs, // Return ref to attach in parent
     initializeImageStates // Add initialization function
   };
 };

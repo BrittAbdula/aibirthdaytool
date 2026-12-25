@@ -1,6 +1,6 @@
 import { Metadata } from "next";
 import Link from "next/link";
-import { ArrowRight, Link2, Search } from "lucide-react";
+import { ArrowRight } from "lucide-react";
 import {
   Accordion,
   AccordionContent,
@@ -10,8 +10,10 @@ import {
 import { WarmButton } from "@/components/ui/warm-button";
 import SurpriseTheater from "@/components/viral/SurpriseTheater";
 import CardStudioDemo from "@/components/home/CardStudioDemo";
+import HeroStudio from "@/components/home/HeroStudio";
+import LiveCard from "@/components/live-card/LiveCard";
 import Image from "next/image";
-import { HeartArt, PaperGrain, RingsArt } from "@/components/home/card-art";
+import { PaperGrain } from "@/components/home/card-art";
 import JsonLd from "@/components/JsonLd";
 import { buildFaqSchema, buildItemListSchema, type SeoFaq } from "@/lib/seo";
 import {
@@ -73,45 +75,30 @@ export default function Home() {
       {/* ————— Hero ————— */}
       <section className="relative border-b border-[#F1D6DF]/70 bg-[#FFF8F6]">
         <PaperGrain id="grain-hero-bg" className="absolute inset-0 opacity-[0.16]" />
-        <div className="relative mx-auto grid max-w-7xl items-center gap-14 px-4 py-16 sm:px-6 lg:grid-cols-[minmax(0,1fr)_minmax(400px,0.9fr)] lg:px-8 lg:py-24">
-          <div className="max-w-2xl">
-            <p className="text-sm font-semibold uppercase tracking-[0.22em] text-primary">
-              The greeting card studio
-            </p>
-            <h1 className="mt-5 max-w-3xl font-serif text-4xl font-semibold leading-[1.04] tracking-tight text-[#202A3D] sm:text-6xl lg:text-[4.4rem] ">
-              Make them
-              <br />
-              a birthday card{" "}
-              <em className="font-light italic text-primary">worth keeping.</em>
-            </h1>
-            <p className="mt-6 max-w-xl text-base leading-7 text-[#47536B] sm:text-lg sm:leading-8">
-              Tell us who it&rsquo;s for and what you want them to feel.
-              MewTruCard designs the card around your words. Then you send it
-              as a link, a download, or a little surprise page.
-            </p>
-
-            <div className="mt-9 flex flex-col gap-3 sm:flex-row">
-              <Link href="/birthday/" className="sm:w-auto">
-                <WarmButton size="lg" className="w-full sm:w-auto">
-                  Create a birthday card
-                  <ArrowRight className="ml-2 h-5 w-5" />
-                </WarmButton>
-              </Link>
-              <Link href="/card-gallery/" className="sm:w-auto">
-                <WarmButton variant="secondary" size="lg" className="w-full sm:w-auto">
-                  Browse the gallery
-                  <Search className="ml-2 h-5 w-5" />
-                </WarmButton>
-              </Link>
+        <HeroStudio after={
+          <>
+            <div className="mt-6 flex flex-wrap gap-x-6 gap-y-3 text-sm font-medium text-primary">
+              <Link className="underline underline-offset-4" href="/quick/">Quick card, no sign-in</Link>
+              <Link className="underline underline-offset-4" href="/birthday/?format=interactive#card-maker">Interactive surprise</Link>
+              <Link className="underline underline-offset-4" href="/card-gallery/">Browse the gallery</Link>
             </div>
-
-            <p className="mt-8 text-sm leading-6 text-[#76819A]">
-              Free to start. No design skills needed.
-            </p>
-          </div>
-
-          <HeroCardScene />
-        </div>
+          </>
+        }>
+          <p className="text-xs font-semibold uppercase tracking-[0.22em] text-primary sm:text-sm">
+            The greeting card studio
+          </p>
+          <h1 className="mt-4 max-w-3xl font-serif text-[2.5rem] font-semibold leading-[1.04] tracking-[-0.025em] text-[#202A3D] sm:text-[3.75rem] lg:text-[4.4rem]">
+            Make them
+            <br />
+            a birthday card{" "}
+            <em className="font-light italic text-primary">worth keeping.</em>
+          </h1>
+          <p className="mt-5 max-w-xl text-base leading-7 text-[#47536B] sm:text-lg sm:leading-8">
+            Tell us who it&rsquo;s for and what you want them to feel.
+            MewTruCard designs the card around your words. Then you send it
+            as a link, a download, or a little surprise page.
+          </p>
+        </HeroStudio>
       </section>
 
       {/* ————— The core demo: three questions become a card ————— */}
@@ -130,20 +117,23 @@ export default function Home() {
               What are you celebrating?
             </h2>
             <p className="mt-4 text-base leading-7 text-[#525B70] sm:text-lg">
-              Six house layouts to start from. Pick the moment — your words and
-              their name take it from there.
+              A few ideas to spark your own. Pick the moment — we design around
+              your words and the person you’re celebrating.
             </p>
           </div>
 
-          {/* the desk: one composed cluster of cards */}
-          <div className="relative mx-auto flex max-w-4xl flex-wrap items-start justify-center gap-6 lg:block lg:h-[680px]">
-            <HouseCardBigOne />
-            <HouseCardBirthday />
-            <HouseCardLove />
-            <HouseCardSorry />
-            <HouseCardThanks />
-            <HouseCardAnniversary />
-          </div>
+          <ul className="-mx-4 flex snap-x snap-mandatory gap-5 overflow-x-auto px-4 pb-6 pt-3 scrollbar-hide sm:mx-auto sm:grid sm:max-w-5xl sm:grid-cols-3 sm:gap-x-10 sm:gap-y-12 sm:overflow-visible sm:px-0">
+            {HOUSE_CARDS.map(({ href, label, tilt, ...card }, index) => (
+              <li key={label} className="w-[62vw] max-w-[250px] shrink-0 snap-center sm:w-auto sm:max-w-none">
+                <Link href={href} className="group block rounded-xl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-8">
+                  <div className="transition-transform duration-500 ease-out group-hover:!rotate-0 group-hover:-translate-y-2" style={{ rotate: `${tilt}deg` }}>
+                    <LiveCard id={`house-${index}`} {...card} />
+                  </div>
+                  <p className="mt-5 text-center font-hand text-2xl text-[#525B70] transition-colors group-hover:text-primary">{label}</p>
+                </Link>
+              </li>
+            ))}
+          </ul>
 
           <p className="mt-6 text-center text-sm leading-6 text-[#76819A]">
             Also valentine, thank-you, wedding, and more —{" "}
@@ -212,244 +202,16 @@ export default function Home() {
   );
 }
 
-/* ————— The house collection: one design language, six typographic
-   personalities, arranged as a composed desk scatter on large screens. ————— */
-
-function HouseMat({
-  href,
-  wrapper,
-  tilt,
-  label,
-  shadow = "shadow-[0_2px_3px_rgba(32,42,61,0.1),10px_16px_30px_-16px_rgba(32,42,61,0.4)]",
-  children,
-}: {
-  href: string;
-  wrapper: string;
-  tilt: number;
-  label: string;
-  shadow?: string;
-  children: React.ReactNode;
-}) {
-  return (
-    <Link href={href} className={`group block ${wrapper}`}>
-      <div
-        className={`rounded-lg bg-white p-2 ring-1 ring-[#EADFD6] ${shadow} transition-all duration-300 group-hover:-translate-y-1.5 group-hover:rotate-0 group-hover:shadow-[10px_22px_40px_-16px_rgba(180,55,95,0.4)]`}
-        style={{ transform: `rotate(${tilt}deg)` }}
-      >
-        {children}
-      </div>
-      <p className="mt-2.5 text-center font-hand text-lg text-[#525B70] transition-colors group-hover:text-primary">
-        {label}
-      </p>
-    </Link>
-  );
-}
-
-function HouseCardBirthday() {
-  return (
-    <HouseMat
-      href="/birthday/"
-      label="Birthday"
-      wrapper="w-48 sm:w-64 lg:absolute lg:left-[25%] lg:top-0 lg:z-30"
-      tilt={0}
-      shadow="shadow-[0_3px_5px_rgba(32,42,61,0.12),14px_24px_44px_-16px_rgba(32,42,61,0.45)]"
-    >
-      <div className="relative overflow-hidden rounded-md bg-primary px-5 pb-6 pt-6 text-left">
-        <PaperGrain id="grain-hc-bday" className="absolute inset-0 opacity-[0.35]" />
-        <div className="relative">
-          <p className="text-[9px] font-semibold uppercase tracking-[0.22em] text-[#FBD3DF]">
-            Maya · 28
-          </p>
-          <p className="mt-3 font-serif text-[2rem] font-bold uppercase leading-[0.96] tracking-tight text-[#FFF8F6]">
-            Happy
-            <br />
-            birthday,
-            <br />
-            <em className="font-semibold normal-case italic text-[#F9DF9C]">Maya.</em>
-          </p>
-          <p className="mt-4 font-hand text-lg leading-6 text-[#FBD3DF]">
-            Save me the corner piece. — Nadia
-          </p>
-        </div>
-      </div>
-    </HouseMat>
-  );
-}
-
-function HouseCardBigOne() {
-  return (
-    <HouseMat
-      href="/birthday/"
-      label="Birthday — milestone"
-      wrapper="w-40 sm:w-48 lg:absolute lg:left-[6%] lg:top-[10%] lg:z-20"
-      tilt={2}
-    >
-      <div className="rounded-md bg-[#232E45] px-4 pb-7 pt-8 text-center ring-1 ring-white/10">
-        <p className="text-[9px] font-semibold uppercase tracking-[0.22em] text-[#E5B72E]">
-          Alex · the big one
-        </p>
-        <p className="mt-3 bg-gradient-to-b from-[#F4D06A] via-[#E5B72E] to-[#B98D1F] bg-clip-text font-serif text-7xl font-semibold italic leading-none text-transparent drop-shadow-[0_1px_1px_rgba(0,0,0,0.45)]">
-          30
-        </p>
-        <p className="mx-auto mt-3 max-w-[170px] font-serif text-sm italic leading-6 text-[#F6EFE9]">
-          Brilliant, actually.
-        </p>
-        <div className="mx-auto mt-5 h-px w-10 bg-white/25" aria-hidden />
-        <p className="mt-4 font-hand text-base text-[#9AA6C0]">— the whole crew</p>
-      </div>
-    </HouseMat>
-  );
-}
-
-function HouseCardLove() {
-  return (
-    <HouseMat
-      href="/valentine/"
-      label="Love & Valentine"
-      wrapper="w-52 sm:w-64 lg:absolute lg:left-[51%] lg:top-[10%] lg:z-20"
-      tilt={-1.5}
-    >
-      <div className="relative overflow-hidden rounded-md border border-[#F1D6DF] bg-[#FFE8F0] px-6 pb-6 pt-5 text-left">
-        <PaperGrain id="grain-hc-love" className="absolute inset-0 opacity-[0.4]" />
-        <HeartArt className="absolute -bottom-10 -right-8 w-40 rotate-12 opacity-[0.12]" />
-        <div className="relative">
-          <p className="font-serif text-base text-[#202A3D]">All my heart,</p>
-          <p className="font-serif text-5xl italic leading-[1.05] text-primary">always.</p>
-          <HeartArt className="mtc-breathe -mt-1 ml-auto w-10" />
-        </div>
-      </div>
-    </HouseMat>
-  );
-}
-
-function HouseCardSorry() {
-  return (
-    <HouseMat
-      href="/sorry/"
-      label="Sorry"
-      wrapper="w-44 sm:w-52 lg:absolute lg:left-[14%] lg:top-[50%] lg:z-10"
-      tilt={-2}
-    >
-      <div
-        className="relative overflow-hidden rounded-md border border-[#DDE3D6] bg-[#F3F5EF] pb-5 pl-9 pr-5 pt-6 text-left"
-        style={{
-          backgroundImage:
-            "repeating-linear-gradient(transparent, transparent 27px, rgba(98,115,92,0.18) 27px, rgba(98,115,92,0.18) 28px)",
-        }}
-      >
-        <PaperGrain id="grain-hc-sorry" className="absolute inset-0 opacity-[0.4]" />
-        <span aria-hidden className="absolute inset-y-0 left-6 w-px bg-[#D98A8A]/60" />
-        <div className="relative">
-          <p className="text-right font-hand text-base text-[#62735C]">Tuesday.</p>
-          <p className="mt-2 font-hand text-[22px] leading-[28px] text-[#2C3A2F]">
-            I was wrong — and worse, slow to say so.
-          </p>
-          <p className="mt-3 font-hand text-lg text-[#62735C]">— Sam</p>
-        </div>
-      </div>
-    </HouseMat>
-  );
-}
-
-function HouseCardAnniversary() {
-  return (
-    <HouseMat
-      href="/anniversary/"
-      label="Anniversary"
-      wrapper="w-40 sm:w-48 lg:absolute lg:left-[65%] lg:top-[48%] lg:z-10"
-      tilt={1.5}
-    >
-      <div className="relative overflow-hidden rounded-md border border-[#EFDFC8] bg-[#FFFEFB] px-4 pb-6 pt-7 text-center">
-        <PaperGrain id="grain-hc-anniv" className="absolute inset-0 opacity-[0.4]" />
-        <div className="relative border-y-[3px] border-double border-[#C9A227]/60 py-4">
-          <p className="font-serif text-4xl font-semibold uppercase leading-[0.95] tracking-tight text-[#202A3D]">
-            Ten
-            <br />
-            <em className="font-light lowercase italic text-primary">years</em>
-          </p>
-          <RingsArt className="mx-auto mt-3 w-12" />
-          <p className="mt-3 text-[9px] font-semibold uppercase tracking-[0.22em] text-[#B99A4E]">
-            Still us · 2016—2026
-          </p>
-        </div>
-      </div>
-    </HouseMat>
-  );
-}
-
-function HouseCardThanks() {
-  return (
-    <HouseMat
-      href="/thankyou/"
-      label="Thank you"
-      wrapper="w-40 sm:w-48 lg:absolute lg:left-[41%] lg:top-[56%] lg:z-0"
-      tilt={-1}
-    >
-      <div className="relative flex min-h-[180px] flex-col justify-end overflow-hidden rounded-md border border-[#D9D5E8] bg-[#EBE9F4] px-5 pb-5 pt-4 text-left">
-        <PaperGrain id="grain-hc-thanks" className="absolute inset-0 opacity-[0.35]" />
-        <div className="relative">
-          <p className="font-serif text-base italic leading-6 text-[#2E2A4D]">
-            Thank you for showing up.
-            <br />
-            Every single time.
-          </p>
-          <p className="mt-2 font-hand text-base text-[#8B84AC]">— M, for R</p>
-        </div>
-      </div>
-    </HouseMat>
-  );
-}
-
-/* ————— Hero card scene: the studio-illustrated envelope prop with
-   live typesetting overlaid on the blank card face. ————— */
-
-function HeroCardScene() {
-  return (
-    <div className="relative mx-auto w-full max-w-[320px] sm:max-w-[430px]">
-      <div
-        aria-hidden
-        className="absolute -inset-10 rounded-full bg-[radial-gradient(closest-side,rgba(255,232,240,0.9)_0%,transparent_72%)]"
-      />
-      <div
-        className="relative aspect-[900/1206]"
-        role="img"
-        aria-label="A personalized birthday card rising out of an opened blush envelope, with its shareable link"
-      >
-        <Image
-          src="/props/hero-envelope.jpg"
-          alt=""
-          width={900}
-          height={1206}
-          priority
-          className="h-full w-full mix-blend-multiply"
-        />
-
-        {/* live typesetting on the blank card face */}
-        <div className="pointer-events-none absolute inset-x-[25%] top-[39.5%] -rotate-1 text-center">
-          <p className="text-[9px] font-semibold uppercase tracking-[0.24em] text-primary sm:text-[11px]">
-            For June · turning 30
-          </p>
-          <p className="mt-2 font-serif text-2xl font-semibold leading-[1.05] text-[#202A3D] [text-shadow:0_1px_0_rgba(255,255,255,0.9)] sm:mt-3 sm:text-[2.1rem]">
-            Happy
-            <br />
-            <em className="italic text-primary">Birthday</em>
-          </p>
-          <p className="mt-2 font-hand text-base text-[#76819A] sm:mt-3 sm:text-xl">
-            — love, Dad
-          </p>
-        </div>
-
-        {/* shareable-link pill, tucked onto the envelope's bottom edge */}
-        <div className="absolute bottom-[4%] left-1/2 z-30 flex -translate-x-1/2 items-center gap-2 whitespace-nowrap rounded-full bg-white py-2 pl-3 pr-4 shadow-[0_12px_24px_-10px_rgba(32,42,61,0.4)] ring-1 ring-[#F1D6DF]">
-          <Link2 className="h-4 w-4 text-primary" />
-          <span className="text-[11px] font-semibold tracking-tight text-[#202A3D] sm:text-xs">
-            mewtrucard.com/c/june-30
-          </span>
-        </div>
-      </div>
-    </div>
-  );
-}
+/* ————— The house collection: each one is drawn by the same live card the
+   maker uses, so what people see here is what their first keystroke does. ————— */
+const HOUSE_CARDS = [
+  { href: "/birthday/", label: "Birthday", tilt: -1.5, cardType: "birthday", recipientName: "Alex", age: 30, goal: "surprise", message: "Brilliant, actually.", signed: "the whole crew" },
+  { href: "/valentine/", label: "Love & Valentine", tilt: 1, cardType: "valentine", recipientName: "June", message: "All my heart, always.", signed: "Theo" },
+  { href: "/sorry/", label: "Sorry", tilt: -1, cardType: "sorry", recipientName: "Jo", message: "I was wrong, and worse, slow to say so.", signed: "Sam" },
+  { href: "/thankyou/", label: "Thank you", tilt: 1.5, cardType: "thankyou", recipientName: "Ruth", goal: "fun", message: "Thank you for showing up. Every single time.", signed: "M" },
+  { href: "/anniversary/", label: "Anniversary", tilt: -1, cardType: "anniversary", recipientName: "Ana & Leo", yearsTogether: 10, message: "Still us.", signed: "Leo" },
+  { href: "/congratulations/", label: "Congratulations", tilt: 1.2, cardType: "congratulations", recipientName: "Amara", message: "We always knew. We are still crying.", signed: "Mum & Dad" },
+];
 
 const homeFaqs: SeoFaq[] = [
   {

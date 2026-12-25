@@ -1,3 +1,4 @@
+import { meteredModelFetch } from '@/lib/model-call-usage'
 import { NextResponse } from 'next/server'
 import { auth } from '@/auth'
 import { z } from 'zod'
@@ -67,7 +68,7 @@ export async function POST(request: Request) {
             .join('\n'),
         },
       ],
-    })
+    }, meteredModelFetch(null, 'moment'))
 
     const personalized = extractMomentConfig(response.text, defaults)
     if (personalized) {

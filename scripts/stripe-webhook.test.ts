@@ -105,6 +105,8 @@ function event(type: Stripe.Event.Type, object: Record<string, unknown>): Stripe
 async function run(input: {
   stripeEvent: Stripe.Event;
   retrievedSubscription?: Stripe.Subscription;
+  checkoutForPaymentIntent?: Record<string, unknown>;
+  checkoutForSubscription?: Record<string, unknown>;
   persistResult?: StripeWebhookPersistResult;
   persistError?: Error;
   signature?: string;
@@ -118,8 +120,10 @@ async function run(input: {
     env,
     client: {
       constructEvent: (body, signature, secret) =>
-        stripe.webhooks.constructEvent(body, signature, secret),
+        stripe.webhooks.constructEventAsync(body, signature, secret, undefined, Stripe.createSubtleCryptoProvider()),
       retrieveSubscription: async () => input.retrievedSubscription || subscription(),
+      findCheckoutForPaymentIntent: async () => input.checkoutForPaymentIntent as unknown as Stripe.Checkout.Session ?? null,
+      findCheckoutForSubscription: async () => input.checkoutForSubscription as unknown as Stripe.Checkout.Session ?? null,
     },
     store: {
       persist: async (prepared) => {
@@ -251,6 +255,66 @@ async function main() {
 
   assert.equal(packPrepared.kind === 'pack' && packPrepared.quantity, 1);
   assert.equal(packPrepared.kind === 'pack' && packPrepared.cardsGranted, 20);
+  const asyncPaid = await run({ stripeEvent: event('checkout.session.async_payment_succeeded', packSession) });
+  assert.equal(asyncPaid.persisted[0]?.kind, 'pack');
+  const discounted = {
+    ...packSession, amount_subtotal: 299, amount_total: 199,
+    total_details: { amount_discount: 100, amount_tax: 0, amount_shipping: 0 },
+  };
+  const coupon = await run({ stripeEvent: event('checkout.session.completed', discounted) });
+  assert.ok(coupon.persisted[0]?.kind === 'pack' && coupon.persisted[0].cardsGranted === 20);
+  const mismatchedCoupon = await run({ stripeEvent: event('checkout.session.completed', { ...discounted, amount_total: 99 }) });
+  assert.equal(mismatchedCoupon.persisted.length, 0);
+  const expiredSession = { ...packSession, payment_status: 'unpaid', status: 'expired', payment_intent: null };
+  for (const [type, outcome] of [
+    ['checkout.session.expired', 'checkout_session_expired'],
+    ['checkout.session.async_payment_failed', 'checkout_payment_failed'],
+  ] as const) {
+    const diagnostic = await run({ stripeEvent: event(type, expiredSession) });
+    const prepared = diagnostic.persisted[0];
+    assert.ok(prepared?.kind === 'checkout_diagnostic');
+    assert.equal(prepared.outcome, outcome);
+    assert.equal(prepared.session.id, packSession.id);
+    assert.equal(prepared.plan, 'pack_20');
+    const foreign = await run({ stripeEvent: event(type, {
+      ...expiredSession, metadata: { userId: 'user_123', priceId: 'price_another_project' },
+    }) });
+    assert.equal(foreign.persisted.length, 0);
+    const mismatched = await run({ stripeEvent: event(type, { ...expiredSession, client_reference_id: 'other' }) });
+    assert.equal(mismatched.persisted.length, 0);
+  }
+  const intentFailure = event('payment_intent.payment_failed', {
+    id: 'pi_123', metadata: packSession.metadata, last_payment_error: { code: 'card_declined', decline_code: 'insufficient_funds' },
+  });
+  const failure = await run({ stripeEvent: intentFailure, checkoutForPaymentIntent: packSession });
+  const failed = failure.persisted[0];
+  assert.ok(failed?.kind === 'checkout_diagnostic');
+  assert.equal(failed.outcome, 'checkout_payment_failed');
+  assert.equal(failed.errorCode, 'insufficient_funds');
+  assert.equal(failed.session.id, packSession.id);
+  const unlinked = await run({ stripeEvent: { ...intentFailure, created: Math.floor(Date.now() / 1000) } });
+  assert.equal(unlinked.result.status, 500);
+  assert.equal((await run({ stripeEvent: intentFailure })).result.body, 'Webhook ignored');
+  const subscriptionCheckout = {
+    ...packSession, mode: 'subscription', metadata: { userId: 'user_123', sku: 'plus_monthly', priceId: 'price_monthly' },
+  };
+  const firstInvoice = {
+    ...invoice, billing_reason: 'subscription_create',
+    parent: { subscription_details: { subscription: 'sub_relevant', metadata: subscriptionCheckout.metadata } },
+    lines: { data: [{ pricing: { price_details: { price: 'price_monthly' } } }] },
+  };
+  const firstFailure = await run({ stripeEvent: event('invoice.payment_failed', firstInvoice), checkoutForSubscription: subscriptionCheckout });
+  assert.ok(firstFailure.persisted[0]?.kind === 'checkout_diagnostic');
+  assert.equal(firstFailure.persisted[0].outcome, 'checkout_payment_failed');
+  for (const override of [{ billing_reason: 'subscription_cycle' }, { lines: { data: [] } }]) {
+    assert.equal((await run({
+      stripeEvent: event('invoice.payment_failed', { ...firstInvoice, ...override }), checkoutForSubscription: subscriptionCheckout,
+    })).result.body, 'Webhook ignored');
+  }
+  const foreignIntent = await run({ stripeEvent: event('payment_intent.payment_failed', { id: 'pi_other', metadata: {} }) });
+  assert.equal(foreignIntent.result.body, 'Webhook ignored');
+  const replayedFailure = await run({ stripeEvent: intentFailure, checkoutForPaymentIntent: packSession, persistResult: 'duplicate' });
+  assert.equal(replayedFailure.result.body, 'Webhook duplicate');
   for (const [sku, quantity, amount, cards] of [
     ['pack_20', 3, 897, 60],
     ['pack_50', 2, 998, 100],

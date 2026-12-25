@@ -1,0 +1,394 @@
+<!doctype html><html lang="en" data-free-design data-pending><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta http-equiv="Content-Security-Policy" content="default-src &#39;none&#39;; script-src &#39;sha256-7g8PXyO/kRtuMLXpOChtcRRaZpv6DqaaJt67T3Aw7Ig=&#39;; style-src &#39;unsafe-inline&#39; https://fonts.googleapis.com; font-src https://fonts.gstatic.com; base-uri &#39;none&#39;; form-action &#39;none&#39;; object-src &#39;none&#39;"><title>Another lap around the sun.</title><link id="card-fonts" rel="stylesheet" media="print" href="https://fonts.googleapis.com/css2?family=Fraunces&family=Manrope&display=swap"><style>
+:root{--ground:#F4F0E4;--ink:#183936;--accent:#D9573B;background:var(--ground);color:var(--ink)}
+*{box-sizing:border-box}body{margin:0}main.design{isolation:isolate;position:relative;width:100%;max-width:500px;min-height:100svh;margin:auto;padding:24px;display:flex;flex-direction:column;gap:18px;background:var(--ground);font:17px/1.5 'Manrope',system-ui,sans-serif}
+[data-slot]{white-space:pre-wrap;overflow-wrap:anywhere;flex-shrink:0}h1{font-size:42px;line-height:1.1;margin:0}p{margin:0 0 .7em}[data-slot="closing"]{font-size:16px}[data-slot="reveal"]{font-size:20px}[data-slot="controls"]{text-align:center}
+[data-act]{cursor:pointer;touch-action:manipulation;flex-shrink:0;border:0;background:transparent;color:inherit;min-height:44px;min-width:44px;padding:0}
+.touch-hint,.replay{font:inherit;font-size:14px;background:transparent;border:0;border-bottom:1px solid currentColor;color:inherit;min-height:44px;padding:8px 12px;cursor:pointer}button:focus-visible{outline:2px dashed currentColor;outline-offset:4px}
+</style><style>.design {
+  box-sizing: border-box;
+  min-height: 100svh;
+  padding: clamp(24px, 6vh, 48px) 24px 28px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 16px;
+  overflow-x: hidden;
+  background-color: var(--ground);
+  color: var(--ink);
+  font-family: Manrope, Arial, sans-serif;
+  text-align: center;
+  position: relative;
+}
+
+.design .headline {
+  box-sizing: border-box;
+  width: min(100%, 340px);
+  margin: 0;
+  font-family: Fraunces, Georgia, serif;
+  font-size: clamp(42px, 12vw, 58px);
+  font-weight: 700;
+  line-height: .98;
+}
+
+.design .message {
+  width: min(100%, 320px);
+  font-size: 19px;
+  line-height: 1.45;
+}
+
+.design .message p {
+  margin: 0;
+}
+
+.design .skateboard {
+  position: relative;
+  display: grid;
+  place-items: center;
+  flex: 0 0 auto;
+  width: 148px;
+  height: 214px;
+  margin: 5px 0 0;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  cursor: pointer;
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.design .skateboard:focus-visible {
+  outline: 3px solid var(--ink);
+  outline-offset: 5px;
+}
+
+.design .deck {
+  position: relative;
+  display: block;
+  width: 70px;
+  height: 184px;
+  border: 3px solid var(--ink);
+  border-radius: 35px 35px 24px 24px;
+  background: var(--accent);
+  box-shadow: 7px 8px 0 #18393622, inset 0 0 0 5px #ffffff38;
+  transform: rotate(-13deg);
+  transition: transform 620ms cubic-bezier(.2,.75,.25,1), background-color 500ms ease;
+  animation: coast 3.4s ease-in-out infinite;
+}
+
+.design .grip {
+  position: absolute;
+  inset: 12px 11px 31px;
+  border: 2px dashed #F4F0E488;
+  border-radius: 24px 24px 16px 16px;
+}
+
+.design .stripe {
+  position: absolute;
+  left: 50%;
+  top: 48px;
+  width: 17px;
+  height: 68px;
+  border-radius: 10px;
+  background: #F4F0E4;
+  transform: translateX(-50%) rotate(8deg);
+}
+
+.design .truck {
+  position: absolute;
+  left: 12px;
+  right: 12px;
+  bottom: 28px;
+  height: 5px;
+  border-radius: 5px;
+  background: var(--ink);
+}
+
+.design .wheel {
+  position: absolute;
+  bottom: 14px;
+  width: 14px;
+  height: 14px;
+  border: 2px solid var(--ink);
+  border-radius: 50%;
+  background: #F4F0E4;
+}
+
+.design .wheel-one {
+  left: 11px;
+}
+
+.design .wheel-two {
+  right: 11px;
+}
+
+.design .flip-mark {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 19px;
+  height: 19px;
+  border-top: 2px solid var(--ink);
+  border-right: 2px solid var(--ink);
+  opacity: 0;
+  transform: translate(-50%, -50%) rotate(45deg) scale(.6);
+  transition: opacity 300ms ease, transform 500ms ease;
+}
+
+.design .reveal {
+  max-width: 300px;
+  margin: 0;
+  font-size: 16px;
+  line-height: 1.35;
+  font-weight: 700;
+}
+
+.design .signature {
+  min-height: 22px;
+  margin-top: auto;
+  align-self: flex-end;
+  font-size: 16px;
+  font-weight: 700;
+}
+
+.design .controls {
+  width: min(100%, 320px);
+  min-height: 44px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  font-size: 14px;
+}
+
+.design .controls button {
+  min-height: 44px;
+  padding: 8px 12px;
+  border: 1px solid var(--ink);
+  border-radius: 3px;
+  background: transparent;
+  color: var(--ink);
+  font: inherit;
+}
+
+[data-revealed] .design .deck {
+  transform: rotate(167deg);
+  background: #F2B84B;
+  animation: none;
+}
+
+[data-revealed] .design .flip-mark {
+  opacity: 1;
+  transform: translate(-50%, -50%) rotate(225deg) scale(1);
+}
+
+[data-revealed] .design .grip,[data-revealed] .design .stripe,[data-revealed] .design .truck,[data-revealed] .design .wheel {
+  opacity: 0;
+}
+
+.design .skateboard:hover .deck {
+  animation-play-state: paused;
+}
+
+@keyframes coast {
+  0%, 100% { translate: 0 0; }
+  50% { translate: 0 -5px; }
+}
+
+@media (max-width: 360px) {
+  .design {
+    gap: 13px;
+    padding-top: 25px;
+  }
+  .design .headline {
+    font-size: 42px;
+  }
+  .design .skateboard {
+    height: 176px;
+  }
+  .design .deck {
+    height: 152px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .design .deck,.design .flip-mark {
+    animation: none;
+    transition-duration: 1ms;
+  }
+}</style><style>
+[hidden]{display:none!important}html[data-pending] [data-slot="reveal"]{visibility:hidden!important}
+.design>[data-slot]{position:relative;z-index:2}.design>[data-act]{position:relative;z-index:1}.design::before,.design::after{pointer-events:none!important;z-index:0!important}
+[data-slot]::before,[data-slot]::after,[data-slot] *::before,[data-slot] *::after{content:none!important}
+:lang(zh) [data-slot="headline"],:lang(ja) [data-slot="headline"]{line-height:1.35;letter-spacing:0}
+:lang(ar) .design,:lang(he) .design{direction:rtl}
+html[data-still] *,html[data-still] *::before,html[data-still] *::after{animation:none!important;transition:none!important}
+@media(prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style></head><body><main class="design"><h1 class="headline" data-slot="headline">Another lap around the sun.</h1><div class="message" data-slot="lines"><p>Still my favourite troublemaker.</p></div><button class="skateboard" data-act="tap" type="button" aria-controls="surprise" aria-label="Tap the board to flip it over."><span class="deck"><span class="grip"></span><span class="stripe"></span><span class="truck"></span><span class="wheel wheel-one"></span><span class="wheel wheel-two"></span><span class="flip-mark"></span></span></button><p class="reveal" data-slot="reveal" id="surprise" aria-live="polite">Sea-side skate lessons: still rolling.</p><footer class="signature" data-slot="closing">Em</footer><div class="controls" data-slot="controls"><button type="button" class="touch-hint">Tap the board to flip it over.</button><button type="button" class="replay" hidden>Replay</button></div></main><script>// Runs on the actual recipient viewport, including after font swaps and reveals.
+// The model controls art direction; this layer protects readable, reachable content.
+(() => {
+  if (!document.documentElement.hasAttribute('data-free-design')) return;
+  const root = document.querySelector('.design');
+  const corrections = new Set();
+  const force = (node, styles) => Object.entries(styles).forEach(([key, value]) => node.style.setProperty(key, value, 'important'));
+  const rgba = value => {
+    if (!/^rgba?\(/.test(value)) return null;
+    const values = value.match(/[\d.]+/g)?.map(Number);
+    return values && values.length >= 3 ? [...values.slice(0, 3), values[3] ?? 1] : null;
+  };
+  const luminance = color => color.slice(0, 3).map(n => n / 255).map(v => v <= .04045 ? v / 12.92 : ((v + .055) / 1.055) ** 2.4)
+    .reduce((sum, v, i) => sum + v * [.2126, .7152, .0722][i], 0);
+  const ratio = (a, b) => (Math.max(luminance(a), luminance(b)) + .05) / (Math.min(luminance(a), luminance(b)) + .05);
+  const readable = { 'box-sizing': 'border-box', opacity: '1', visibility: 'visible', filter: 'none', 'mix-blend-mode': 'normal',
+    transform: 'none', scale: 'none', rotate: 'none', translate: 'none', animation: 'none', transition: 'none',
+    'clip-path': 'none', mask: 'none', 'box-shadow': 'none', 'text-shadow': 'none', '-webkit-text-stroke': '0', 'text-indent': '0',
+    'white-space': 'pre-wrap', 'overflow-wrap': 'anywhere', 'word-break': 'normal', 'writing-mode': 'horizontal-tb' };
+  function protect() {
+    force(root, { ...readable, display: getComputedStyle(root).display === 'grid' ? 'grid' : 'flex', position: 'relative',
+      width: '100%', 'max-width': '500px', 'min-width': '0', height: 'auto', 'max-height': 'none', 'min-height': '100svh',
+      margin: '0 auto', overflow: 'clip', 'flex-direction': 'column' });
+    const ground = getComputedStyle(document.documentElement).backgroundColor;
+    const slots = [...root.querySelectorAll(':scope > [data-slot]')];
+    const textNodes = [];
+    for (const slot of slots) {
+      const appearance = { ...readable, visibility: slot.dataset.slot === 'reveal' && document.documentElement.hasAttribute('data-pending') ? 'hidden' : 'visible' };
+      const style = getComputedStyle(slot);
+      const own = rgba(style.backgroundColor);
+      const paper = own?.[3] === 1 ? style.backgroundColor : ground;
+      force(slot, { ...appearance, position: 'relative', inset: 'auto', 'z-index': '2', display: 'block',
+        'min-width': '0', 'max-width': '100%', height: 'auto', 'min-height': '0', 'max-height': 'none', overflow: 'visible',
+        'flex-shrink': '0', background: paper,
+        ...Object.fromEntries(['top', 'right', 'bottom', 'left'].map(side => [`padding-${side}`, Math.min(32, parseFloat(style.getPropertyValue(`padding-${side}`))) + 'px'])) });
+      const nodes = [slot, ...slot.querySelectorAll('p,button')];
+      for (const node of nodes) {
+        const computed = getComputedStyle(node);
+        const ink = rgba(computed.color);
+        const bg = rgba(paper);
+        const actual = ink ? ink.slice(0, 3).map((v, i) => v * ink[3] + bg[i] * (1 - ink[3])) : [0, 0, 0];
+        const good = ratio(actual, bg) >= 4.5;
+        const chosen = good ? actual : ratio([0, 0, 0], bg) > ratio([255, 255, 255], bg) ? [0, 0, 0] : [255, 255, 255];
+        if (!good) corrections.add('contrast');
+        const floor = slot.dataset.slot === 'headline' ? 26 : slot.dataset.slot === 'controls' ? 14 : 16;
+        const size = Math.max(floor, Math.min(slot.dataset.slot === 'headline' ? 80 : 28, parseFloat(computed.fontSize)));
+        const color = `rgb(${chosen.join(',')})`;
+        force(node, { ...appearance, color, '-webkit-text-fill-color': color, 'font-size': size + 'px',
+          'line-height': slot.dataset.slot === 'headline' ? (/^(zh|ja|ko)/.test(document.documentElement.lang) ? '1.35' : '1.15') : '1.5', 'letter-spacing': 'normal',
+          'word-spacing': 'normal', ...(node !== slot ? { background: 'transparent', position: 'relative', inset: 'auto', height: 'auto', 'max-height': 'none', overflow: 'visible' } : {}),
+          ...(node.tagName === 'P' && node !== slot ? { display: 'block', width: 'auto', 'max-width': '100%', 'min-width': '0', padding: '0', margin: '0 0 .7em' } : {}) });
+        if (node.tagName === 'BUTTON') force(node, { display: node.hidden ? 'none' : 'inline-block', 'min-width': '44px', 'min-height': '44px', 'pointer-events': 'auto' });
+        if (node.textContent.trim() && !node.hidden) textNodes.push({ node, contrast: ratio(chosen, bg) });
+      }
+    }
+    const action = root.querySelector('[data-act]');
+    const actionStyle = getComputedStyle(action);
+    force(action, { position: 'relative', inset: 'auto', transform: 'none', scale: 'none', rotate: 'none', translate: 'none',
+      'z-index': '1', display: ['none', 'contents'].includes(actionStyle.display) ? 'block' : actionStyle.display,
+      visibility: 'visible', opacity: '1', 'pointer-events': 'auto',
+      'min-width': Math.max(44, parseFloat(actionStyle.minWidth) || 0) + 'px',
+      'min-height': Math.max(44, parseFloat(actionStyle.minHeight) || 0) + 'px',
+      'max-width': '100%', 'flex-shrink': '0', overflow: 'hidden' });
+    const blocks = [...slots.filter(slot => slot.textContent.trim()), action];
+    const rects = blocks.map(node => node.getBoundingClientRect());
+    const outside = rects.some(r => r.left < 16 || r.right > innerWidth - 16 || r.width < 1 || r.top + scrollY < 0);
+    const collision = rects.some((a, i) => rects.some((b, j) => i < j && Math.min(a.right, b.right) - Math.max(a.left, b.left) > 1 && Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top) > 1));
+    if (outside || collision) {
+      corrections.add('layout');
+      force(root, { display: 'flex', 'flex-direction': 'column', gap: '18px', padding: '24px', 'align-items': 'stretch', 'justify-content': 'flex-start' });
+      for (const block of blocks) force(block, { width: 'auto', 'min-width': '0', 'max-width': '100%', margin: '0', 'flex-shrink': '0', order: '0', 'align-self': 'stretch' });
+      force(action, { width: '100%', height: '220px' });
+    }
+    document.documentElement.dataset.quality = corrections.size ? 'repaired' : 'passed';
+    window.__cardQualityReport = { corrections: [...corrections], minimumContrast: Math.min(...textNodes.map(item => item.contrast)) };
+  }
+  window.__protectCard = protect;
+  protect();
+  let frame;
+  const schedule = () => { cancelAnimationFrame(frame); frame = requestAnimationFrame(protect); };
+  addEventListener('resize', schedule);
+  document.fonts?.addEventListener('loadingdone', schedule);
+})();
+
+// Trusted, finite interaction shared by every generated card. No model scripts.
+(() => {
+  // A slow font stylesheet must never block the interaction script.
+  const fonts = document.getElementById('card-fonts');
+  if (fonts) {
+    const enableFonts = () => { fonts.media = 'all'; requestAnimationFrame(() => window.__protectCard?.()); };
+    fonts.addEventListener('load', enableFonts, { once: true });
+    if (fonts.sheet) enableFonts();
+  }
+  const root = document.documentElement;
+  const action = document.querySelector('[data-act]');
+  const reveal = document.querySelector('[data-slot="reveal"]');
+  const hint = document.querySelector('.touch-hint');
+  const replay = document.querySelector('.replay');
+  const still = root.hasAttribute('data-still');
+  let timer = 0;
+  let frame = 0;
+  let started = 0;
+  function report(event) {
+    if (!still && window.parent !== window) window.parent.postMessage({
+      type: 'mewtru-interactive', event, corrections: window.__cardQualityReport?.corrections || [],
+    }, '*');
+  }
+  function cancel() {
+    clearTimeout(timer);
+    cancelAnimationFrame(frame);
+    action.style.setProperty('--hold', '0');
+  }
+  function open() {
+    const alreadyOpen = root.hasAttribute('data-revealed');
+    cancel();
+    root.removeAttribute('data-pending');
+    root.setAttribute('data-revealed', '');
+    action.setAttribute('data-done', '');
+    action.setAttribute('aria-expanded', 'true');
+    reveal.removeAttribute('aria-hidden');
+    hint.hidden = true;
+    replay.hidden = still;
+    window.__protectCard?.();
+    if (!alreadyOpen) report('reveal');
+  }
+  function reset() {
+    cancel();
+    root.removeAttribute('data-revealed');
+    root.setAttribute('data-pending', '');
+    action.removeAttribute('data-done');
+    action.setAttribute('aria-expanded', 'false');
+    reveal.setAttribute('aria-hidden', 'true');
+    hint.hidden = false;
+    replay.hidden = true;
+    window.__protectCard?.();
+  }
+  if (still) { open(); return; }
+  reset();
+  window.addEventListener('message', event => {
+    if (event.source === window.parent && event.data === 'mewtru-interactive-ready') report('ready');
+  });
+  report('ready');
+  // Sandboxed iframe key events do not bubble to a preview dialog's close handler.
+  document.addEventListener('keydown', event => { if (event.key === 'Escape') { cancel(); report('dismiss'); } });
+  action.addEventListener('click', e => {
+    // Native keyboard/assistive clicks open immediately, including hold cards.
+    if (action.dataset.act === 'tap' || e.detail === 0) open();
+  });
+  if (action.dataset.act === 'hold') {
+    action.addEventListener('pointerdown', e => {
+      if (e.button !== 0) return;
+      cancel();
+      action.setPointerCapture(e.pointerId);
+      started = performance.now();
+      const tick = () => {
+        action.style.setProperty('--hold', String(Math.min(1, (performance.now() - started) / 1100)));
+        frame = requestAnimationFrame(tick);
+      };
+      tick();
+      timer = setTimeout(open, 1100);
+    });
+    ['pointerup', 'pointercancel', 'lostpointercapture', 'blur'].forEach(event => action.addEventListener(event, cancel));
+    document.addEventListener('visibilitychange', () => { if (document.hidden) cancel(); });
+  }
+  // The visible hint doubles as a tap alternative for people who cannot hold.
+  hint.addEventListener('click', open);
+  replay.addEventListener('click', () => { reset(); report('replay'); action.focus(); });
+})();
+</script></body></html>

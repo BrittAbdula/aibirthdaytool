@@ -1,8 +1,8 @@
 import { NextResponse } from 'next/server'
+import { auth } from '@/auth';
 import { prisma } from '@/lib/prisma';
 import { fetchSvgContent } from '@/lib/utils';
 import { Prisma } from '@prisma/client';
-import { uploadSvgToR2 } from '@/lib/r2';
 
 export async function GET(
   request: Request,
@@ -20,6 +20,7 @@ export async function GET(
         where: { cardId },
         select: {
           responseContent: true,
+          userId: true,
           cardId: true,
           cardType: true,
           r2Url: true,
@@ -36,7 +37,8 @@ export async function GET(
         }
 
         // Extract values from userInputs
-        const userInputs = originalCard.userInputs as Prisma.JsonObject;
+        const owner = originalCard.userId && (await auth())?.user?.id === originalCard.userId
+        const userInputs = owner ? originalCard.userInputs as Prisma.JsonObject : null;
 
         // Since userInputs is stored as a Record<string, any> and not an array
         let relationshipValue = "";
@@ -44,7 +46,7 @@ export async function GET(
         let recipientName = "";
         let senderName = "";
         let requirements = "";
-        let isPublic = true;
+        let isPublic = false;
         // Check if userInputs is an object with direct key-value pairs
         if (userInputs) {
           relationshipValue =
@@ -52,7 +54,7 @@ export async function GET(
             (userInputs.to as string) ||
             "";
           messageValue = (userInputs.message as string) || "";
-          recipientName = (userInputs.to as string) || "";
+          recipientName = (userInputs.recipientName as string)?.trim() || "";
           senderName = (userInputs.signed as string) || "";
           requirements = (userInputs.cardRequirements as string) || "";
           const rawIsPublic = userInputs.isPublic;
@@ -63,6 +65,7 @@ export async function GET(
 
         return NextResponse.json({
           id: null,
+          mine: !!owner,
           originalCardId: originalCard.cardId,
           editedContent: editedContent || '',
           cardType: originalCard.cardType,
@@ -79,40 +82,17 @@ export async function GET(
         return NextResponse.json({ responseContent })
       }
     } else {
-      // card.editedContent = await fetchSvgContent(card.r2Url) || card.editedContent
-
-      return NextResponse.json(card)
+      if (card.deleted) return NextResponse.json({ error: 'Card not found' }, { status: 404 })
+      // Reply data belongs to the sender's dashboard, never to the remix editor.
+      const { momentResponse, userId, requirements, ...editable } = card
+      const owner = userId && (await auth())?.user?.id === userId
+      if (!editable.editedContent && editable.r2Url?.startsWith('https://store.celeprime.com/cards/') && editable.r2Url.endsWith('.svg')) {
+        editable.editedContent = await fetchSvgContent(editable.r2Url) || ''
+      }
+      return NextResponse.json({ ...editable, mine: !!owner, ...(owner ? { requirements } : {}) })
     }
   } catch (error) {
     console.error('Error fetching card:', error)
-    return NextResponse.json({ error: 'Internal Server Error' }, { status: 500 })
-  }
-}
-
-export async function PUT(
-  request: Request,
-  context: { params: Promise<{ cardId: string }> }
-) {
-  const { cardId } = await context.params
-  const { responseContent } = await request.json()
-
-  try {
-    const existingCard = await prisma.apiLog.findUnique({
-      where: { cardId },
-      select: { timestamp: true }
-    });
-
-    const createdAt = existingCard?.timestamp || new Date();
-    const r2Url = await uploadSvgToR2(responseContent, cardId, createdAt);
-
-    const updatedCard = await prisma.apiLog.update({
-      where: { cardId },
-      data: { responseContent: '', r2Url },
-    })
-
-    return NextResponse.json(updatedCard)
-  } catch (error) {
-    console.error('Error updating card:', error)
     return NextResponse.json({ error: 'Internal Server Error' }, { status: 500 })
   }
 }

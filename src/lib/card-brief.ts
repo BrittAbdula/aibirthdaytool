@@ -5,7 +5,12 @@
  * can both depend on it without depending on each other.
  */
 
+import { feelingOptions, writingDirection, type feelings } from './card-intent';
+
 export interface PersonalizationBrief {
+  goal?: keyof typeof feelings;
+  feeling?: string;
+  writingMode?: 'exact' | 'polish' | 'write';
   cardType: string;
   relationship: string;
   recipientName: string;
@@ -58,7 +63,7 @@ const EXCLUDED_EXTRA_FIELDS = new Set([
   'styleStrength',
   'duration',
   'variationIndex',
-  'isPublic',
+  'isPublic', 'requestId', 'sampleAttribution', 'goal', 'writingMode',
   'cardType',
   'modificationFeedback',
   'previousCardId',
@@ -81,6 +86,9 @@ export function buildPersonalizationBrief(formData: any, cardType: string): Pers
 
   return {
     cardType,
+    goal: feelingOptions(cardType).find(key => key === base.goal),
+    feeling: writingDirection(cardType, base.goal),
+    writingMode: base.writingMode === 'exact' || base.writingMode === 'polish' ? base.writingMode : 'write',
     relationship,
     recipientName: stringValue(base.recipientName, BRIEF_LIMITS.short),
     message: clampKeepingEnds(stringValue(base.message, Number.MAX_SAFE_INTEGER), BRIEF_LIMITS.message),

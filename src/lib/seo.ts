@@ -42,10 +42,27 @@ export function getSeoCardTypeLabel(cardType: string | null | undefined) {
     return "Greeting";
   }
 
+  // Custom occasions typed by users were stored URL-encoded ("Merry%20Christmas").
+  let label = cardType;
+  try {
+    label = decodeURIComponent(cardType);
+  } catch {
+    // A stray "%" is part of the text.
+  }
+
   return (
-    cardTypeMap.get(cardType.toLowerCase()) ||
-    `${cardType.charAt(0).toUpperCase()}${cardType.slice(1)}`
+    cardTypeMap.get(label.toLowerCase()) ||
+    `${label.charAt(0).toUpperCase()}${label.slice(1)}`
   );
+}
+
+/** "for a friend", or an empty string when nobody was named. */
+export function forRecipient(relationship: string | null | undefined) {
+  const label = getSeoRelationshipLabel(relationship)?.toLowerCase();
+  if (!label) return "";
+  if (label === "myself") return "for myself";
+  if (label === "other") return "for someone";
+  return `for ${/^[aeiou]/.test(label) ? "an" : "a"} ${label}`;
 }
 
 export function getSeoRelationshipLabel(relationship: string | null | undefined) {

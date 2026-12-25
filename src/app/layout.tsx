@@ -6,6 +6,7 @@ import '@/styles/globals.css';
 import { Toaster } from "@/components/ui/toaster";
 import { GoogleAnalytics, GoogleTagManager } from '@next/third-parties/google'
 import { SessionProvider } from "next-auth/react"
+import { SessionSync } from "@/components/SessionSync";
 import GoogleAdsense from "@/components/GoogleAdsense";
 import Script from "next/script";
 import AppShell from "@/components/AppShell";
@@ -113,6 +114,7 @@ export default async function RootLayout({
         <JsonLd data={buildOrganizationSchema()} />
         <JsonLd data={buildWebsiteSchema()} />
         <SessionProvider>
+          <SessionSync />
           <GoogleAdsense />
           <AppShell cardMakers={cardMakers}>{children}</AppShell>
           <ScrollToTop />
