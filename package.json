@@ -24,6 +24,7 @@
     "test:creator-pro": "ts-node --compiler-options '{\"module\":\"commonjs\",\"moduleResolution\":\"node\"}' scripts/creator-pro.test.ts",
     "test:monetization": "ts-node --compiler-options '{\"module\":\"commonjs\",\"moduleResolution\":\"node\"}' scripts/monetization.test.ts",
     "test:subscription-status": "ts-node --compiler-options '{\"module\":\"commonjs\",\"moduleResolution\":\"node\"}' scripts/subscription-status.test.ts",
+    "test:subscription-sync": "ts-node -r ./scripts/register-alias.js --compiler-options '{\"module\":\"commonjs\",\"moduleResolution\":\"node\"}' scripts/subscription-sync.test.ts",
     "test:stripe-webhook": "ts-node --compiler-options '{\"module\":\"commonjs\",\"moduleResolution\":\"node\"}' scripts/stripe-webhook.test.ts",
     "test:stats-metrics": "ts-node --compiler-options '{\"module\":\"commonjs\",\"moduleResolution\":\"node\"}' scripts/stats-metrics.test.ts",
     "stats:backfill-stripe": "ts-node --compiler-options '{\"module\":\"commonjs\",\"moduleResolution\":\"node\"}' scripts/backfill-stripe-analytics.ts",

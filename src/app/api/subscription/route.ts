@@ -2,8 +2,8 @@ import { NextRequest, NextResponse } from 'next/server'
 import { auth } from '@/auth'
 import { prisma } from '@/lib/prisma'
 import Stripe from 'stripe'
-import { getUserPlanForSubscriptionStatus } from '@/lib/subscription-status'
-import { getStripeSubscriptionAnalytics, getSubscriptionPeriod } from '@/lib/stripe-webhook'
+import { getSubscriptionTier } from '@/lib/stripe-webhook'
+import { saveStripeSubscription } from '@/lib/subscription-sync'
 
 const stripe = new Stripe(process.env.STRIPE_SECRET_KEY || "", {
   // @ts-ignore - Using recommended stable version
@@ -37,34 +37,9 @@ export async function GET(request: NextRequest) {
         const stripeSubscription = await stripe.subscriptions.retrieve(subscription.stripeSubscriptionId, {
           expand: ['items.data.price'],
         })
-        const priceId = stripeSubscription.items.data[0]?.price.id
-        const billingPeriod = priceId === process.env.STRIPE_MONTHLY_PRICE_ID
-          ? 'MONTHLY'
-          : priceId === process.env.STRIPE_YEARLY_PRICE_ID
-            ? 'YEARLY'
-            : null
-
-        if (billingPeriod) {
-          const plan = getUserPlanForSubscriptionStatus(stripeSubscription.status)
-          const period = getSubscriptionPeriod(stripeSubscription)
-          const analytics = getStripeSubscriptionAnalytics(stripeSubscription)
-          const [updatedSubscription] = await prisma.$transaction([
-            prisma.subscription.update({
-              where: { userId: user.id },
-              data: {
-                plan,
-                billingPeriod,
-                status: stripeSubscription.status,
-                cancelAtPeriodEnd: stripeSubscription.cancel_at_period_end,
-                startDate: period.periodStart,
-                endDate: period.periodEnd,
-                nextBillingAt: period.periodEnd,
-                ...analytics,
-              },
-            }),
-            prisma.user.update({ where: { id: user.id }, data: { plan } }),
-          ])
-          subscription = updatedSubscription
+        const tier = getSubscriptionTier(stripeSubscription, process.env)
+        if (tier && tier !== 'free') {
+          subscription = await saveStripeSubscription(user.id, stripeSubscription)
         }
       } catch (error) {
         console.error('Stripe subscription reconciliation failed; using local state:', error)

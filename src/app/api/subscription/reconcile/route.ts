@@ -3,8 +3,8 @@ import Stripe from 'stripe';
 import { auth } from '@/auth';
 import { prisma } from '@/lib/prisma';
 import { recordMonetizationEvent } from '@/lib/monetization';
-import { getUserPlanForSubscriptionStatus } from '@/lib/subscription-status';
-import { getStripeSubscriptionAnalytics, getSubscriptionInterval, getSubscriptionPeriod, getSubscriptionTier } from '@/lib/stripe-webhook';
+import { getSubscriptionInterval, getSubscriptionTier } from '@/lib/stripe-webhook';
+import { saveStripeSubscription } from '@/lib/subscription-sync';
 
 const stripe = new Stripe(process.env.STRIPE_SECRET_KEY || '', {
   apiVersion: '2025-08-27.basil',
@@ -47,43 +47,12 @@ export async function POST(request: Request) {
     const tier = getSubscriptionTier(stripeSubscription, process.env);
     if (!tier || tier === 'free') return NextResponse.json({ error: 'Unknown subscription price.' }, { status: 400 });
     const interval = getSubscriptionInterval(stripeSubscription);
-    const billingPeriod = interval === 'year' ? 'YEARLY' : 'MONTHLY';
 
     const existingUser = await prisma.user.findUnique({
       where: { id: session.user.id },
       select: { plan: true },
     });
-    const plan = getUserPlanForSubscriptionStatus(stripeSubscription.status);
-    const period = getSubscriptionPeriod(stripeSubscription);
-    const analytics = getStripeSubscriptionAnalytics(stripeSubscription);
-
-    await prisma.$transaction([
-      prisma.subscription.upsert({
-        where: { userId: session.user.id },
-        create: {
-          userId: session.user.id,
-          plan,
-          billingPeriod,
-          status: stripeSubscription.status,
-          cancelAtPeriodEnd: stripeSubscription.cancel_at_period_end,
-          startDate: period.periodStart,
-          endDate: period.periodEnd,
-          nextBillingAt: period.periodEnd,
-          ...analytics,
-        },
-        update: {
-          plan,
-          billingPeriod,
-          status: stripeSubscription.status,
-          cancelAtPeriodEnd: stripeSubscription.cancel_at_period_end,
-          startDate: period.periodStart,
-          endDate: period.periodEnd,
-          nextBillingAt: period.periodEnd,
-          ...analytics,
-        },
-      }),
-      prisma.user.update({ where: { id: session.user.id }, data: { plan } }),
-    ]);
+    const { plan } = await saveStripeSubscription(session.user.id, stripeSubscription);
 
     if (plan === 'PREMIUM' && existingUser?.plan !== 'PREMIUM') {
       await recordMonetizationEvent({
