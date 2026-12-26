@@ -12,6 +12,7 @@ import { config } from 'dotenv';
 config({ path: '.env.local' });
 
 import { Prisma, PrismaClient } from '@prisma/client';
+import { PrismaNeon } from '@prisma/adapter-neon';
 import {
   classifyStorageUrl,
   deleteStoredObjectByUrl,
@@ -350,17 +351,9 @@ async function main() {
   const options = parseArgs();
   const cutoff = getCleanupCutoffDate(new Date(), options.retentionDays);
 
-  const dbUrl = process.env.DIRECT_URL || process.env.DATABASE_URL || '';
-  const urlWithTimeout = dbUrl.includes('connect_timeout')
-    ? dbUrl
-    : dbUrl + (dbUrl.includes('?') ? '&' : '?') + 'connect_timeout=30';
-
+  const connectionString = process.env.DIRECT_URL || process.env.DATABASE_URL || '';
   const prisma = new PrismaClient({
-    datasources: {
-      db: {
-        url: urlWithTimeout,
-      },
-    },
+    adapter: new PrismaNeon({ connectionString, connectionTimeoutMillis: 30_000 }),
   });
 
   console.log('=== Card cleanup ===');

@@ -16,7 +16,7 @@ const originalDatabaseUrl = process.env.DATABASE_URL;
 process.env.DATABASE_URL = 'postgresql://test:test@example.test/test';
 loader._load = function(request, ...args) {
   if (request === '@prisma/client') return { PrismaClient: FakePrismaClient };
-  if (request === '@prisma/adapter-neon') return { PrismaNeon: class {}, PrismaNeonHTTP: class {} };
+  if (request === '@prisma/adapter-neon') return { PrismaNeon: class {}, PrismaNeonHttp: class {} };
   if (request === '@neondatabase/serverless') return { neonConfig };
   if (request === '@opennextjs/cloudflare') return { getCloudflareContext() {
     const context = requests.getStore();

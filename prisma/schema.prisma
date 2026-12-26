@@ -1,12 +1,11 @@
 generator client {
-  provider = "prisma-client-js"
-  engineType = "client"
+  provider      = "prisma-client-js"
+  // The smaller query compiler keeps the Worker upload and cold start down.
+  compilerBuild = "small"
 }
 
 datasource db {
-  provider  = "postgresql"
-  url       = env("DATABASE_URL")
-  directUrl = env("DIRECT_URL")
+  provider = "postgresql"
 }
 
 enum PlanType {

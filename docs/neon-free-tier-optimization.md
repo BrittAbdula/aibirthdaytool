@@ -130,7 +130,7 @@ ORDER BY pg_total_relation_size(relid) DESC;
 
 ## 三、环境变量（.env / .env.local）
 
-**本项目已修改 `prisma/schema.prisma` 使用 `directUrl`，因此必须配置 `DIRECT_URL`，否则 `prisma generate` / `prisma migrate` 会报错。**
+**从 Prisma 7 起，命令行工具的连接地址写在 `prisma.config.ts`：优先用 `DIRECT_URL`，没有就用 `DATABASE_URL`。`prisma generate` 不需要这两个变量。**
 
 请确保：
 

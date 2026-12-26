@@ -1,5 +1,5 @@
 import { PrismaClient } from '@prisma/client'
-import { PrismaNeon, PrismaNeonHTTP } from '@prisma/adapter-neon'
+import { PrismaNeon, PrismaNeonHttp } from '@prisma/adapter-neon'
 import { getCloudflareContext } from '@opennextjs/cloudflare'
 import { neonConfig } from '@neondatabase/serverless'
 
@@ -28,7 +28,7 @@ function createPrismaClient(): PrismaClient {
   // HTTP avoids cross-request sockets; the Prisma engine must also belong to
   // one request so its initialization promises cannot outlive that request.
   return new PrismaClient({
-    adapter: new PrismaNeonHTTP(getConnectionString(), {}),
+    adapter: new PrismaNeonHttp(getConnectionString(), {}),
     log: process.env.NODE_ENV === 'development' ? ['query'] : [],
   })
 }
